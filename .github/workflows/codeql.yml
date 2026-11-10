@@ -28,12 +28,13 @@ concurrency:
   group: codeql-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   detect:
     name: Detect languages
+    # Skip push-triggered runs for PR merge commits — the PR scan already covered them
+    if: >-
+      github.event_name != 'push'
+      || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.detect.outputs.matrix }}
@@ -41,7 +42,7 @@ jobs:
       has-languages: ${{ steps.detect.outputs.has-languages }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Detect CodeQL languages from repository contents
         id: detect
@@ -58,7 +59,11 @@ jobs:
           if want '\.rb$|(^|/)(Gemfile|.+\.gemspec)$';                               then langs+=(ruby); fi
           if want '\.(java|kt|kts)$';                                                then langs+=(java-kotlin); fi
           if want '\.cs$|\.(csproj|sln)$';                                           then langs+=(csharp); fi
-          if want '\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$';                                  then langs+=(c-cpp); fi
+          if want '(^|/)(CMakeLists\.txt|meson\.build|Makefile|makefile)$'; then
+            langs+=(c-cpp)
+          elif want '\.(c|cc|cpp|cxx)$' && want '(^|/).*\.sln$|(^|/).*\.vcxproj$'; then
+            langs+=(c-cpp)
+          fi
           if want '\.go$|(^|/)go\.mod$';                                             then langs+=(go); fi
           if want '\.rs$|(^|/)Cargo\.toml$';                                         then langs+=(rust); fi
           if want '\.swift$|(^|/)Package\.swift$';                                   then langs+=(swift); fi
@@ -92,13 +97,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Initialise CodeQL (${{ matrix.language }} / ${{ matrix.build-mode }})
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # TRAP cache writes can contend across matching workflow runs.
+          trap-caching: false
           # security-and-quality is the most thorough suite (security-extended + maintainability).
           queries: security-and-quality
           config: |

@@ -28,9 +28,6 @@ permissions:
   statuses: read
   actions: read
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   # Download and verify validation artifact
   verify:
@@ -47,7 +44,7 @@ jobs:
     
     steps:
       - name: Download validation artifact
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
@@ -127,7 +124,7 @@ jobs:
     steps:
       - name: Inspect PR author/labels
         id: check
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         env:
           PULL_NUMBERS: ${{ github.event.inputs.pull_numbers }}
         with:
@@ -145,7 +142,8 @@ jobs:
               prNumbers = [context.payload.pull_request.number];
             }
             
-            const isXaosBot = (login) => /xaos.*\[bot\]/i.test(login);
+            const isBotAuthor = (login) =>
+              login === 'xaostech[bot]' || login === 'xaos-tech';
 
             if (prNumbers.length === 0) {
               core.info('No PR numbers found, scanning open PRs with automerge label or xaos[bot] author.');
@@ -185,9 +183,10 @@ jobs:
                 const isPages = author === 'github-pages[bot]' || author === 'github-pages-deploy-action[bot]';
                 const isGitHubActions = author === 'github-actions[bot]';
                 const isLabel = labels.includes('automerge');
-                const isTrustedAuthor = isDependabot || isRepoOwner || isCloudflare || isPages || isGitHubActions;
+                const isTrustedAuthor =
+                  isDependabot || isRepoOwner || isCloudflare || isPages || isGitHubActions;
 
-                if (isXaosBot(author)) {
+                if (isBotAuthor(author)) {
                   validPRs.push(prNum);
                   core.info(`PR #${prNum} auto-approved (xaos bot author: ${author})`);
                 } else if (isLabel && isTrustedAuthor) {
@@ -218,12 +217,12 @@ jobs:
         id: app_token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.XB_CI }}
-          private-key: ${{ secrets.XB_GK }}
+          client-id: ${{ secrets['XB_CI'] }}
+          private-key: ${{ secrets['XB_PK'] }}
       
       - name: Merge PR from workflow_run via API (safe privileged path)
         if: needs.verify.outputs.should_merge == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PR_NUMBER_SINGLE: ${{ needs.verify.outputs.pr_number }}
           EXPECTED_HEAD_SHA: ${{ needs.verify.outputs.head_sha }}
@@ -242,19 +241,39 @@ jobs:
               core.setFailed(`Head SHA changed for PR #${prNumber}; expected ${expectedHead}, got ${pr.data.head.sha}`);
               return;
             }
-            await github.rest.pulls.merge({
-              owner,
-              repo,
-              pull_number: prNumber,
-              sha: pr.data.head.sha,
-              merge_method: 'merge',
-              commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
-              commit_message: pr.data.title,
-            });
-            core.info(`✅ Merged PR #${prNumber} via workflow_run artifact validation`);
+            const author = pr.data.user && pr.data.user.login;
+            const automated =
+              author === 'dependabot[bot]' ||
+              author === 'xaostech[bot]' ||
+              author === 'xaos-tech' ||
+              author === 'github-actions[bot]' ||
+              author === 'github-pages[bot]' ||
+              author === 'github-pages-deploy-action[bot]' ||
+              author === 'cloudflare-workers-and-pages[bot]';
+            if (automated) {
+              await github.rest.pulls.merge({
+                owner,
+                repo,
+                pull_number: prNumber,
+                sha: pr.data.head.sha,
+                merge_method: 'rebase',
+              });
+              core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
+            } else {
+              await github.rest.pulls.merge({
+                owner,
+                repo,
+                pull_number: prNumber,
+                sha: pr.data.head.sha,
+                merge_method: 'merge',
+                commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
+                commit_message: `${pr.data.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              });
+              core.info(`✅ Merged human PR #${prNumber} via workflow_run artifact validation`);
+            }
       - name: Merge PRs from manual/anglicise via API (safe path)
         if: needs.guard.outputs.should_merge == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PR_NUMBERS_MULTI: ${{ needs.guard.outputs.pr_numbers }}
         with:
@@ -266,15 +285,35 @@ jobs:
               const prNumber = parseInt(String(raw), 10);
               if (!Number.isInteger(prNumber)) continue;
               const pr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-              await github.rest.pulls.merge({
-                owner,
-                repo,
-                pull_number: prNumber,
-                sha: pr.data.head.sha,
-                merge_method: 'merge',
-                commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
-                commit_message: pr.data.title,
-              });
-              core.info(`✅ Merged PR #${prNumber} via guarded manual path`);
+              const author = pr.data.user && pr.data.user.login;
+              const automated =
+                author === 'dependabot[bot]' ||
+                author === 'xaostech[bot]' ||
+                author === 'xaos-tech' ||
+                author === 'github-actions[bot]' ||
+                author === 'github-pages[bot]' ||
+                author === 'github-pages-deploy-action[bot]' ||
+                author === 'cloudflare-workers-and-pages[bot]';
+              if (automated) {
+                await github.rest.pulls.merge({
+                  owner,
+                  repo,
+                  pull_number: prNumber,
+                  sha: pr.data.head.sha,
+                  merge_method: 'rebase',
+                });
+                core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
+              } else {
+                await github.rest.pulls.merge({
+                  owner,
+                  repo,
+                  pull_number: prNumber,
+                  sha: pr.data.head.sha,
+                  merge_method: 'merge',
+                  commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
+                  commit_message: `${pr.data.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                });
+                core.info(`✅ Merged human PR #${prNumber} via guarded manual path`);
+              }
             }
 

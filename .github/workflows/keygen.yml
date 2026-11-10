@@ -50,9 +50,6 @@ concurrency:
   group: keygen-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   rotate:
     name: Rotate Bot GPG Key
@@ -67,7 +64,7 @@ jobs:
           private-key: ${{ secrets['XB_PK'] }}
 
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ steps.app_token.outputs.token }}
 
