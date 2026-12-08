@@ -28,9 +28,11 @@ usage() {
 Usage: download-community-model.sh [--game fortnite] [--export-onnx]
   download-community-model.sh --diagnose
   download-community-model.sh --request-access [--wait-for-access]
+  download-community-model.sh --login-browser
 
 Environment:
-  HF_REPO_ACCESS_TOKEN  Hugging Face access token for a gated model
+  HF_USER_ACCESS_TOKEN  Full Hugging Face user access token (used for API identity/polling)
+  HF_REPO_ACCESS_TOKEN  Fine-grained Hugging Face read token for the gated model
   HF_TOKEN              Alternative Hugging Face access token
 
 The Fortnite YOLO11m player/head model is gated. Accept the model licence in
@@ -46,6 +48,7 @@ EXPORT_ONNX=false
 DIAGNOSE=false
 REQUEST_ACCESS=false
 WAIT_FOR_ACCESS=false
+LOGIN_BROWSER=false
 WAIT_SECONDS=900
 
 while [[ $# -gt 0 ]]; do
@@ -55,6 +58,7 @@ while [[ $# -gt 0 ]]; do
         --diagnose) DIAGNOSE=true; shift ;;
         --request-access) REQUEST_ACCESS=true; shift ;;
         --wait-for-access) WAIT_FOR_ACCESS=true; shift ;;
+        --login-browser) LOGIN_BROWSER=true; shift ;;
         --wait-seconds) WAIT_SECONDS="$2"; shift 2 ;;
         --help|-h) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
@@ -62,9 +66,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ "$GAME" == "fortnite" ]] || { echo "No community weight is currently registered for: $GAME" >&2; exit 1; }
+HF_USER_ACCESS_TOKEN="${HF_USER_ACCESS_TOKEN:-}"
 HF_REPO_ACCESS_TOKEN="${HF_REPO_ACCESS_TOKEN:-${HF_TOKEN:-}}"
-[[ -n "${HF_REPO_ACCESS_TOKEN:-}" ]] || {
-    echo "HF_REPO_ACCESS_TOKEN is required. Accept the model licence at:" >&2
+HF_AUTH_TOKEN="${HF_USER_ACCESS_TOKEN:-$HF_REPO_ACCESS_TOKEN}"
+[[ -n "${HF_AUTH_TOKEN:-}" ]] || {
+    echo "HF_USER_ACCESS_TOKEN or HF_REPO_ACCESS_TOKEN is required." >&2
     echo "https://huggingface.co/jparedesDS/fortnite-yolo11m" >&2
     exit 1
 }
@@ -98,18 +104,25 @@ fi
 
 open_gate_request() {
     local model_page="https://huggingface.co/jparedesDS/fortnite-yolo11m"
-    local chromium_script="$SCRIPT_DIR/setup-chromium.sh"
-    echo "Opening the gated repository request page in VIDCOM Chromium."
-    echo "Sign in as HFU0037 and click 'Agree and send request to access repo'."
-    if [[ -x "$chromium_script" ]]; then
-        "$chromium_script" oauth "--url=$model_page" "--profile=hf-gated" >/dev/null 2>&1 ||
-            echo "Could not launch Chromium automatically." >&2
-    elif command -v xdg-open >/dev/null; then
-        xdg-open "$model_page" >/dev/null 2>&1 || true
-    else
-        echo "Open $model_page in your browser." >&2
+    if [[ "$LOGIN_BROWSER" == true ]]; then
+        "$SCRIPT_DIR/setup-chromium.sh" launch \
+            "--profile=hf-gated" \
+            "--url=$model_page" \
+            "--force"
+        echo "Complete Hugging Face login in the browser, then rerun:"
+        echo "  ./scripts/download-community-model.sh --request-access --wait-for-access"
+        return 0
     fi
+    echo "Opening the gated repository terms in headless Chromium."
+    node "$SCRIPT_DIR/hf-gated-access.mjs" \
+        "--url=$model_page" \
+        "--token=${HF_AUTH_TOKEN:-}"
 }
+
+if [[ "$LOGIN_BROWSER" == true ]]; then
+    open_gate_request
+    exit 0
+fi
 
 check_model_access() {
     curl -sS -o /dev/null -w '%{http_code}' \

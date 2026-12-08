@@ -273,6 +273,25 @@ To request access and wait for manual approval:
   --wait-for-access
 ```
 
+For a first headless gate submission, establish the isolated browser login once:
+
+```bash
+./scripts/download-community-model.sh --login-browser
+```
+
+Sign in once in the opened Hugging Face browser, close it, then rerun:
+
+```bash
+./scripts/download-community-model.sh \
+  --game fortnite \
+  --export-onnx \
+  --request-access \
+  --wait-for-access
+```
+
+VIDCOM then loads the live gate text in headless Chromium and requires an explicit
+`Y/Enter` confirmation before clicking the repository's agree-and-request button.
+
 The browser flow cannot impersonate or bypass the repository owner's manual approval.
 
 For fine-grained tokens, scope repository read access to `jparedesDS/fortnite-yolo11m`

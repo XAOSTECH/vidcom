@@ -51,6 +51,8 @@ chromium-*/
 **/.browser-data*
 **/chrome-user-data/
 **/puppeteer-data/
+**/worker-data*
+**/worker_data*
 
 # -----------------------------------------------------------------------------
 # MODELS (large files, download separately)
