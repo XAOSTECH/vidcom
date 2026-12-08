@@ -20,7 +20,7 @@ oauth*.json
 # Config files that may contain secrets (use .example versions)
 config/vidcom.conf
 config/*.local.conf
-*.env
+**/*.env
 .env.*
 !.env.example
 
