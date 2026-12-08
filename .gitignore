@@ -48,9 +48,9 @@ chrome-mac/
 chromium-*/
 
 # Browser user data (contains session cookies, history)
-.browser-data/
-chrome-user-data/
-puppeteer-data/
+**/.browser-data*
+**/chrome-user-data/
+**/puppeteer-data/
 
 # -----------------------------------------------------------------------------
 # MODELS (large files, download separately)
