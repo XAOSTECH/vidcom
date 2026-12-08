@@ -15,6 +15,24 @@
 
 set -euo pipefail
 
+OAUTH_PROFILE="default"
+
+while [[ $# -gt 0 && "$1" == --* ]]; do
+    case "$1" in
+        --profile)
+            OAUTH_PROFILE="$2"
+            shift 2
+            ;;
+        --help|-h)
+            echo "Usage: $0 [--profile NAME] <video_file> <title> <description> [tags] [category_id] [privacy]"
+            exit 0
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Colours
@@ -92,8 +110,8 @@ esac
 #------------------------------------------------------------------------------
 # Get access token
 #------------------------------------------------------------------------------
-log_step "Authenticating..."
-ACCESS_TOKEN=$("$SCRIPT_DIR/yt-auth.sh")
+log_step "Authenticating OAuth profile: $OAUTH_PROFILE"
+ACCESS_TOKEN=$("$SCRIPT_DIR/yt-auth.sh" --profile "$OAUTH_PROFILE")
 
 if [[ -z "$ACCESS_TOKEN" ]]; then
     log_error "Failed to get access token"
