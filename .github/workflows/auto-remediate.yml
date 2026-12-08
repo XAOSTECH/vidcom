@@ -3,9 +3,14 @@
 
 name: Auto-Remediate
 
-# Tie all security and lint workflows together: collect findings, apply deterministic patches (ShellCheck diff-patch, known CodeQL patterns), use
-# GitHub Models to generate suggestions for harder alerts, then open a signed
-# PR via the bot. The PR carries the `automerge` label so the automerge workflow can merge it without manual review when tests pass.
+# Gate + remediate design:
+# 1. gate job: on workflow_run, only proceeds when BOTH CodeQL and Bash-Lint
+#    have completed on the same commit. Avoids acting on partial data.
+# 2. 90s sleep: CodeQL results take ~90s to reach the alerts API after the
+#    workflow marks complete; without this delay, 0 alerts are returned.
+# 3. shfmt + ShellCheck diff-patches: deterministic safe fixes.
+# 4. GitHub Models advisory: per-alert context read from the file; concise
+#    fix hints land in the PR/issue body for human review.
 
 on:
   workflow_run:
@@ -13,17 +18,16 @@ on:
     types: [completed]
     branches: [main, master]
   schedule:
-    # Tuesday 04:00 UTC — after Monday's Dependabot PRs have landed.
     - cron: '0 4 * * 2'
   workflow_dispatch:
     inputs:
       severity:
-        description: 'Minimum alert severity to include (error/warning/note)'
+        description: 'Minimum alert severity (error/warning/note)'
         type: choice
         options: [error, warning, note]
         default: note
       dry_run:
-        description: 'Preview changes without opening a PR'
+        description: 'Preview without opening a PR'
         type: boolean
         default: false
 
@@ -33,11 +37,47 @@ permissions:
 
 concurrency:
   group: auto-remediate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Verify both scans completed
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.check.outputs.proceed }}
+    steps:
+      - name: Check peer scan completed on same SHA
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${{ github.event_name }}" != "workflow_run" ]]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          THIS="${{ github.event.workflow.name }}"
+          if [[ "$THIS" == "CodeQL" ]]; then
+            PEER="Bash Linting with Auto-Fix Suggestions"
+          else
+            PEER="CodeQL"
+          fi
+          DONE=$(gh run list \
+            --workflow "$PEER" --status success --limit 10 \
+            --json headSha \
+            --jq "[.[] | select(.headSha==\"$SHA\")] | length" 2>/dev/null || echo 0)
+          if [[ "$DONE" -gt 0 ]]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "Both scans complete on $SHA"
+          else
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "Peer ($PEER) not yet complete on $SHA – skipping"
+          fi
+
   remediate:
     name: Collect findings and apply fixes
+    needs: [gate]
+    if: needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -71,24 +111,46 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck jq
+          sudo apt-get install -y shellcheck shfmt jq
 
       - name: Apply ShellCheck diff-patches
         id: shellcheck
         run: |
+          set -euo pipefail
           TOTAL=0; PATCHED=0
           while IFS= read -r script; do
             [[ -z "$script" ]] && continue
             issues=$(shellcheck -f json "$script" 2>/dev/null | jq 'length' || echo 0)
             TOTAL=$((TOTAL + issues))
-            diff=$(shellcheck -f diff "$script" 2>/dev/null || true)
-            if [[ -n "$diff" ]]; then
-              echo "$diff" | patch -p1 -s 2>/dev/null && PATCHED=$((PATCHED + 1)) || true
+            diff_out=$(shellcheck -f diff "$script" 2>/dev/null || true)
+            if [[ -n "$diff_out" ]]; then
+              if printf '%s\n' "$diff_out" | patch -p1 -s 2>/dev/null; then
+                PATCHED=$((PATCHED + 1))
+              elif printf '%s\n' "$diff_out" | patch -p0 -s 2>/dev/null; then
+                PATCHED=$((PATCHED + 1))
+              elif printf '%s\n' "$diff_out" | git apply -p1 --whitespace=nowarn 2>/dev/null; then
+                PATCHED=$((PATCHED + 1))
+              elif printf '%s\n' "$diff_out" | git apply -p0 --whitespace=nowarn 2>/dev/null; then
+                PATCHED=$((PATCHED + 1))
+              fi
             fi
           done < <(find . -type f -name "*.sh" ! -path "./.git/*" ! -path "./node_modules/*" ! -path "./vendor/*")
           echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
           echo "patched=$PATCHED" >> "$GITHUB_OUTPUT"
-          echo "ShellCheck: $TOTAL issue(s) across repo; $PATCHED file(s) patched"
+          echo "ShellCheck: $TOTAL issues, $PATCHED files patched"
+
+      - name: Apply shfmt style fixes
+        id: shfmt
+        run: |
+          FORMATTED=0
+          while IFS= read -r script; do
+            [[ -z "$script" ]] && continue
+            if shfmt -d "$script" 2>/dev/null | grep -q .; then
+              shfmt -i 4 -bn -ci -w "$script" 2>/dev/null && FORMATTED=$((FORMATTED + 1)) || true
+            fi
+          done < <(find . -type f -name "*.sh" ! -path "./.git/*" ! -path "./node_modules/*" ! -path "./vendor/*")
+          echo "formatted=$FORMATTED" >> "$GITHUB_OUTPUT"
+          echo "shfmt: $FORMATTED files reformatted"
 
       - name: Collect code-scanning alerts
         id: alerts
@@ -106,11 +168,13 @@ jobs:
               number:.number, rule:.rule.id, severity:.rule.severity,
               file:.most_recent_instance.location.path,
               line:.most_recent_instance.location.start_line,
+              end_line:.most_recent_instance.location.end_line,
               message:.most_recent_instance.message.text
             }]" > /tmp/alerts.json 2>/dev/null || echo '[]' > /tmp/alerts.json
           COUNT=$(jq 'length' /tmp/alerts.json)
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
-          echo "Code-scanning: $COUNT open alert(s)"
+          echo "Found $COUNT open alert(s)"
+          jq -r '.[] | "  [\(.severity)] \(.rule): \(.file):\(.line)"' /tmp/alerts.json 2>/dev/null || true
 
       - name: Apply pattern-based CodeQL fixes
         id: codeql_fixes
@@ -137,29 +201,41 @@ jobs:
                 fi
                 ;;
             esac
-          done < <(jq -c '.[]' /tmp/alerts.json 2>/dev/null || true)
+          done < <(jq -c '.[]'  /tmp/alerts.json 2>/dev/null || true)
           echo "fixed=$FIXED" >> "$GITHUB_OUTPUT"
-          echo "CodeQL pattern fixes: $FIXED applied"
+          echo "Pattern fixes: $FIXED"
 
-      - name: Build alert summary and AI suggestions
-        id: summary
+      - name: Build alert summary with per-alert AI hints
+        id: ai_hints
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ALERT_LIST=$(jq -r '.[] | "- [\(.severity | ascii_upcase)] \(.rule) — \(.file):\(.line) — \(.message)"' \
+          ALERT_LIST=$(jq -r '.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – \(.message)"' \
             /tmp/alerts.json 2>/dev/null | head -20 || true)
           echo "alert_list<<EOF" >> "$GITHUB_OUTPUT"
           echo "$ALERT_LIST" >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
-          if [[ -n "$ALERT_LIST" && "${{ steps.alerts.outputs.count }}" -gt 0 ]]; then
-            PROMPT="GitHub Actions security expert. For each alert below, give ONE concise fix (max 15 words). Keep the list format. Alerts: $ALERT_LIST"
+
+          if [[ -n "$ALERT_LIST" ]]; then
+            # Include file context for the first few alerts
+            CTX=""
+            while IFS= read -r alert; do
+              FILE=$(echo "$alert" | jq -r '.file')
+              LINE=$(echo "$alert" | jq -r '.line')
+              RULE=$(echo "$alert" | jq -r '.rule')
+              [[ ! -f "$FILE" ]] && continue
+              SNIP=$(sed -n "$((LINE > 3 ? LINE-3 : 1)),$((LINE+5))p" "$FILE" 2>/dev/null | head -10 | sed 's/^/    /')
+              CTX="$CTX\nRule: $RULE at $FILE:$LINE\n$SNIP"
+            done < <(jq -c '.[] | select(.line != null)' /tmp/alerts.json 2>/dev/null | head -5)
+
+            PROMPT="GitHub Actions security expert. For each alert give a ONE-LINE fix. Include env: wrapping for script-injection.\n$ALERT_LIST\nContext:\n$CTX"
             AI_RESP=$(curl -fsSL -X POST \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Content-Type: application/json" \
               "https://models.inference.ai.azure.com/chat/completions" \
-              -d "$(jq -n --arg p "$PROMPT" '{model:"gpt-4o-mini",messages:[{role:"user",content:$p}],max_tokens:400,temperature:0.1}')" \
-              2>/dev/null | jq -r '.choices[0].message.content // "No suggestions available."' || echo "GitHub Models unavailable.")
-            echo "ai_hints<<EOF" >> "$GITHUB_OUTPUT"
+              -d "$(jq -n --arg p "$PROMPT" '{ model:"gpt-4o-mini", max_tokens:500, temperature:0.1, messages:[{role:"user",content:$p}]}')" \
+              2>/dev/null | jq -r '.choices[0].message.content // "Review manually."' || echo "Models unavailable.")
+            echo "hints<<EOF" >> "$GITHUB_OUTPUT"
             echo "$AI_RESP" >> "$GITHUB_OUTPUT"
             echo "EOF" >> "$GITHUB_OUTPUT"
           fi
@@ -173,8 +249,8 @@ jobs:
         if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          ALERT_LIST: ${{ steps.summary.outputs.alert_list }}
-          AI_HINTS: ${{ steps.summary.outputs.ai_hints }}
+          ALERT_LIST: ${{ steps.ai_hints.outputs.alert_list }}
+          AI_HINTS: ${{ steps.ai_hints.outputs.hints }}
           REPO: ${{ github.repository }}
         run: |
           BRANCH="fix/auto-remediate-$(date -u +%Y%m%d-%H%M%S)"
@@ -193,13 +269,14 @@ jobs:
             --jq '[.[] | select(.title == "Auto-Remediation: Security and Lint Fixes")] | length' \
             2>/dev/null || echo 0)
           if [[ "$OPEN" -gt 0 ]]; then
-            echo "An auto-remediate PR is already open — skipping duplicate creation"
+            echo "An auto-remediate PR is already open – skipping duplicate creation"
             git push origin --delete "$BRANCH" 2>/dev/null || true
             exit 0
           fi
-          printf 'Changes\nShellCheck: %s files patched (%s issues)\nCodeQL: %s fixes\nAlerts: %s\n%s\nAI hints:\n%s\nhttps://github.com/%s/security/code-scanning\n' \
+          printf 'Automated fixes applied\n\nShellCheck patches: %s file(s) (%s issues)\nshfmt style: %s file(s)\nCodeQL patterns: %s\nOpen alerts: %s\n\n%s\n\nAI hints:\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
             "${{ steps.shellcheck.outputs.patched }}" \
             "${{ steps.shellcheck.outputs.total }}" \
+            "${{ steps.shfmt.outputs.formatted }}" \
             "${{ steps.codeql_fixes.outputs.fixed }}" \
             "${{ steps.alerts.outputs.count }}" \
             "$ALERT_LIST" \
@@ -222,18 +299,25 @@ jobs:
         if: steps.changes.outputs.has_changes == 'false' && steps.alerts.outputs.count > 0
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          ALERT_LIST: ${{ steps.summary.outputs.alert_list }}
-          AI_HINTS: ${{ steps.summary.outputs.ai_hints }}
+          ALERT_LIST: ${{ steps.ai_hints.outputs.alert_list }}
+          AI_HINTS: ${{ steps.ai_hints.outputs.hints }}
           REPO: ${{ github.repository }}
         run: |
           gh label create "security-review" --color "#e11d48" --description "Security alerts requiring manual review" --force 2>/dev/null || true
-          OPEN=$(gh issue list --state open \
-            --search '"Security Alerts Require Manual Review" in:title' \
-            --json number --jq 'length' 2>/dev/null || echo 0)
-          [[ "$OPEN" -gt 0 ]] && { echo "Tracking issue already open — skipping"; exit 0; }
-          printf 'Open alerts requiring manual review\n\n%s\n\nAI hints:\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
+          printf 'Open alerts for manual review\n\n%s\n\nAI hints:\n%s\n\nTip: Enable Copilot Autofix in Settings > Security > Code scanning for inline AI-generated fixes.\n\nhttps://github.com/%s/security/code-scanning\n' \
             "$ALERT_LIST" "$AI_HINTS" "$REPO" > /tmp/issue_body.md
-          gh issue create \
-            --title "Security Alerts Require Manual Review" \
-            --label "security-review,help-wanted" \
-            --body-file /tmp/issue_body.md
+
+          ISSUE_NUMBER=$(gh issue list --state open --label "security-review" \
+            --search '"Security Alerts Require Manual Review" in:title' \
+            --json number --jq '.[0].number // empty' 2>/dev/null || true)
+
+          if [[ -n "$ISSUE_NUMBER" ]]; then
+            gh issue edit "$ISSUE_NUMBER" --remove-label "stale" --add-label "security-review,help-wanted" 2>/dev/null || true
+            gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue_body.md
+            echo "Updated tracking issue #$ISSUE_NUMBER with latest alert set"
+          else
+            gh issue create \
+              --title "Security Alerts Require Manual Review" \
+              --label "security-review,help-wanted" \
+              --body-file /tmp/issue_body.md
+          fi

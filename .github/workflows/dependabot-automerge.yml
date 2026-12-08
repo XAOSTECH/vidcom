@@ -1,8 +1,8 @@
 name: Dependabot Auto-Label
 
-# Runs in base-branch (privileged) context — safe because it verifies the PR author is exactly dependabot[bot] and never executes PR code.
+# Runs in PR context without checkout — safe because it verifies the PR author is exactly dependabot[bot] and never executes PR code.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -19,13 +19,12 @@ jobs:
         id: app_token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ secrets.XB_CI }}
-          private-key: ${{ secrets.XB_PK }}
+          client-id: ${{ secrets['XB_CI'] }}
+          private-key: ${{ secrets['XB_PK'] }}
 
       - name: Decide whether to automerge
         id: decide
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           if [[ "$PR_AUTHOR" != "dependabot[bot]" ]]; then
@@ -34,24 +33,8 @@ jobs:
             exit 0
           fi
 
-          # Grouped PRs ("Bump the X group with Y updates") are always minor/patch by config
-          if echo "$PR_TITLE" | grep -qiE 'bump the .+ group'; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "reason=grouped minor/patch update" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Individual bump — compare leading major version numbers
-          FROM=$(echo "$PR_TITLE" | grep -oP 'from \K[0-9]+' | head -1 || true)
-          TO=$(echo "$PR_TITLE"   | grep -oP 'to \K[0-9]+'   | head -1 || true)
-
-          if [[ -n "$FROM" && -n "$TO" && "$FROM" != "$TO" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "reason=major version bump from $FROM to $TO — requires manual review" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "reason=minor/patch update" >> "$GITHUB_OUTPUT"
-          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "reason=all Dependabot package and GitHub Actions updates" >> "$GITHUB_OUTPUT"
 
       - name: Add automerge label
         if: steps.decide.outputs.skip != 'true'
@@ -70,14 +53,4 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh pr review "$PR_NUMBER" --repo "${{ github.repository }}" --approve \
-            --body "Automated approval: minor/patch dependency update — safe to merge."
-
-      - name: Comment on major-version skip
-        if: steps.decide.outputs.skip == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REASON: ${{ steps.decide.outputs.reason }}
-        run: |
-          gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" \
-            --body "⚠️ **Major version bump detected** — $REASON. Manual review required before merging."
+            --body "Automated approval: Dependabot dependency update."

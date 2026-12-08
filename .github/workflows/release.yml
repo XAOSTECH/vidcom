@@ -98,7 +98,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version — leave blank to autoincrement; use current to rerelease; also the target version when fix_release is checked'
+        description: 'Version – leave blank to autoincrement; use current to rerelease; also the target version when fix_release is checked'
         required: false
         type: string
       prerelease:
@@ -132,7 +132,7 @@ on:
         type: boolean
         default: false
       fix_release:
-        description: 'Backfill notes for an existing release — no tag/asset changes (safe on past releases)'
+        description: 'Backfill notes for an existing release – no tag/asset changes (safe on past releases)'
         required: false
         type: boolean
         default: false
@@ -140,7 +140,6 @@ on:
 permissions:
   contents: write
   actions: write
-  id-token: write
 
 # One release job per tag at a time; if a second run starts (e.g. re-trigger from tag push) it waits rather than racing. Both paths are idempotent so the second run is a no-op.
 concurrency:
@@ -167,7 +166,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # Full history for changelog generation
-          # Use the app token so actions/checkout installs its credential helper with the app token — this carries the 'workflows' installation permission for all subsequent git pushes, including workflow file references.
+          # Use the app token so actions/checkout installs its credential helper with the app token – this carries the 'workflows' installation permission for all subsequent git pushes, including workflow file references.
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Setup bot identity
@@ -204,14 +203,14 @@ jobs:
 
               # When the tag is not semver (e.g. 'Main', 'latest'), try to extract the version from the release title before giving up.
               if [[ ! "$LATEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-                echo "⚠️ Tag '${_LATEST_TAG}' is not semver — checking release title '${_LATEST_TITLE}' for version..."
+                echo "⚠️ Tag '${_LATEST_TAG}' is not semver – checking release title '${_LATEST_TITLE}' for version..."
                 _TITLE_VER=$(echo "$_LATEST_TITLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+)?' | head -1 || echo "")
                 if [[ -n "$_TITLE_VER" ]]; then
                   echo "✅ Found version in release title: ${_TITLE_VER}"
                   LATEST="$_TITLE_VER"
                 else
                   _GIT_TAG=$(git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1 || echo "")
-                  echo "⚠️ No semver in title — falling back to latest v* git tag: ${_GIT_TAG:-none}"
+                  echo "⚠️ No semver in title – falling back to latest v* git tag: ${_GIT_TAG:-none}"
                   LATEST="${_GIT_TAG#v}"
                 fi
               fi
@@ -229,9 +228,9 @@ jobs:
                   echo "🔢 Auto-detected next version: ${VERSION} (resolved from tag='${_LATEST_TAG}' → '${LATEST}')"
                 fi
               else
-                # No prior releases or parseable git tags — bootstrap at v0.1.0.
+                # No prior releases or parseable git tags – bootstrap at v0.1.0.
                 VERSION="0.1.0"
-                echo "🌱 No prior releases found — starting at v${VERSION}"
+                echo "🌱 No prior releases found – starting at v${VERSION}"
               fi
             fi
             TAG_NAME="v${VERSION}"
@@ -273,7 +272,7 @@ jobs:
           )
 
           if [[ ${#NEWER_TAGS[@]} -eq 0 ]]; then
-            echo "⏭️ No newer releases to consolidate — v${VERSION} is already latest"
+            echo "⏭️ No newer releases to consolidate – v${VERSION} is already latest"
             exit 0
           fi
 
@@ -313,13 +312,13 @@ jobs:
 
             if ! git diff --quiet CHANGELOG.md 2>/dev/null; then
               git add CHANGELOG.md
-              git commit -m "chore: consolidate releases — absorb changes into v${VERSION}" \
+              git commit -m "chore: consolidate releases – absorb changes into v${VERSION}" \
                 -m "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
               git push
             fi
           fi
 
-          echo "✅ Consolidated ${#NEWER_TAGS[@]} release(s) — proceeding with v${VERSION} re-release"
+          echo "✅ Consolidated ${#NEWER_TAGS[@]} release(s) – proceeding with v${VERSION} re-release"
 
       - name: Check if release already published
         id: check_release
@@ -334,13 +333,13 @@ jobs:
               # Only allow re-release if this is the latest published release
               LATEST_TAG=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/dev/null || echo "")
               if [[ "$LATEST_TAG" == "$TAG_NAME" ]]; then
-                echo "🔄 Re-release: $TAG_NAME is latest — cleaning up existing release, version tag, and latest tag"
+                echo "🔄 Re-release: $TAG_NAME is latest – cleaning up existing release, version tag, and latest tag"
                 gh release delete "$TAG_NAME" --yes 2>/dev/null || true
                 git push origin ":refs/tags/${TAG_NAME}" 2>/dev/null || true
                 git tag -d "$TAG_NAME" 2>/dev/null || true
                 git push origin :refs/tags/latest 2>/dev/null || true
                 git tag -d latest 2>/dev/null || true
-                echo "✅ Cleaned up — will rebuild and republish"
+                echo "✅ Cleaned up – will rebuild and republish"
                 RERELEASE="true"
                 echo "exists=false" >> $GITHUB_OUTPUT
               else
@@ -349,11 +348,11 @@ jobs:
                 echo "exists=true" >> $GITHUB_OUTPUT
               fi
             else
-              echo "⏭️ Release $TAG_NAME already exists — skipping build (push trigger)"
+              echo "⏭️ Release $TAG_NAME already exists – skipping build (push trigger)"
               echo "exists=true" >> $GITHUB_OUTPUT
             fi
           else
-            echo "🆕 Release $TAG_NAME not yet published — proceeding"
+            echo "🆕 Release $TAG_NAME not yet published – proceeding"
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
 
@@ -380,7 +379,7 @@ jobs:
           done < <(git tag -l 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc')
 
           if [[ -n "$_LATEST_GIT_TAG" && "$_LATEST_GIT_TAG" != "${PREV_TAG:-}" ]]; then
-            echo "⚠️ Tags exist up to $_LATEST_GIT_TAG but their releases were deleted — using ${PREV_TAG:-initial} as base so this release includes all changes." | tee -a $GITHUB_STEP_SUMMARY
+            echo "⚠️ Tags exist up to $_LATEST_GIT_TAG but their releases were deleted – using ${PREV_TAG:-initial} as base so this release includes all changes." | tee -a $GITHUB_STEP_SUMMARY
           fi
 
           if [[ -n "$PREV_TAG" ]]; then
@@ -442,13 +441,13 @@ jobs:
               echo "♻️ Re-release: overwriting CHANGELOG section for v${VERSION}"
             else
               MODE="prepend"
-              echo "🔄 Re-release: no existing section found — prepending"
+              echo "🔄 Re-release: no existing section found – prepending"
             fi
           else
             # Normal release: skip if version already documented
             if grep -q "^## \[${VERSION}\]" CHANGELOG.md 2>/dev/null || \
                grep -q "^## ${VERSION}" CHANGELOG.md 2>/dev/null; then
-              echo "✅ CHANGELOG.md already contains v${VERSION} — skipping"
+              echo "✅ CHANGELOG.md already contains v${VERSION} – skipping"
               exit 0
             fi
             HEADING="## [${VERSION}] - ${TODAY}"
@@ -511,9 +510,9 @@ jobs:
         run: |
           TAG_NAME="${{ steps.version.outputs.tag_name }}"
 
-          # Delete the tag if it already exists — reaching this step means any existing tag is orphaned (its release was manually deleted) or otherwise stale, so always recreate.
+          # Delete the tag if it already exists – reaching this step means any existing tag is orphaned (its release was manually deleted) or otherwise stale, so always recreate.
           if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-            echo "ℹ️ Tag $TAG_NAME already exists — recreating to pin it to the current commit."
+            echo "ℹ️ Tag $TAG_NAME already exists – recreating to pin it to the current commit."
             git tag -d "$TAG_NAME" 2>/dev/null || true
             git push origin ":refs/tags/${TAG_NAME}" 2>/dev/null || true
           fi
@@ -645,7 +644,7 @@ jobs:
           shopt -u nullglob
 
           if [[ ${#BUILD_FILES[@]} -eq 0 ]]; then
-            echo "⏭️ No build-*.yml workflows found — skipping"
+            echo "⏭️ No build-*.yml workflows found – skipping"
             echo "has_builds=false" >> $GITHUB_OUTPUT
             exit 0
           fi
@@ -710,23 +709,19 @@ jobs:
           fi
 
       - name: Download build artifacts
-        if: github.event_name == 'push' && steps.build_workflows.outputs.has_builds == 'true' && steps.check_release.outputs.exists != 'true'
+        if: steps.build_workflows.outputs.has_builds == 'true' && steps.check_release.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           RUN_IDS: ${{ steps.build_workflows.outputs.run_ids }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT_NAME}" != "push" ]]; then
-            echo "Skipping artifact download for non-push event: ${EVENT_NAME}"
-            exit 0
-          fi
           mkdir -p dist
           STAGING=$(mktemp -d)
 
           for RUN_ID in $RUN_IDS; do
             # Guard against injected non-numeric run ID values.
             [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::warning::Skipping non-numeric run ID: $RUN_ID"; continue; }
+            echo "📥 Inspecting run ${RUN_ID} before download..."
 
             RUN_REPO=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" --jq '.repository.full_name' 2>/dev/null || echo "")
             RUN_HEAD_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" --jq '.head_sha' 2>/dev/null || echo "")
@@ -881,36 +876,40 @@ jobs:
         if: >
           steps.check_release.outputs.exists != 'true'
           && github.event.inputs.sign_artifacts == 'true'
-          && steps.build_workflows.outputs.has_builds == 'true'
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SIGNPATH_ORG_ID: ${{ vars.SIGNPATH_ORG_ID }}
           SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          WAIT_TIMEOUT: 600
+          TAG_NAME: ${{ steps.version.outputs.tag_name }}
         run: |
+          set +e
+          set -uo pipefail
+
           ORG_ID="${SIGNPATH_ORG_ID}"
           PROJECT="${SIGNPATH_PROJECT_SLUG}"
           POLICY="release-signing"
           CONFIG="exe"
 
-          # Graceful degradation — skip if not configured
+          # Graceful degradation – skip if not configured
           if [[ -z "$ORG_ID" ]]; then
-            echo "⚠️ SIGNPATH_ORG_ID not set — skipping code signing"
+            echo "⚠️ SIGNPATH_ORG_ID not set – skipping code signing"
             echo "ℹ️ See: https://github.com/XAOSTECH/dev-control/blob/main/docs/SIGNING.md"
             echo "outcome=skipped" >> $GITHUB_OUTPUT
             exit 0
           fi
           if [[ -z "$PROJECT" ]]; then
-            echo "⚠️ SIGNPATH_PROJECT_SLUG not set — skipping code signing"
+            echo "⚠️ SIGNPATH_PROJECT_SLUG not set – skipping code signing"
             echo "outcome=skipped" >> $GITHUB_OUTPUT
             exit 0
           fi
           if [[ -z "$SIGNPATH_API_TOKEN" ]]; then
-            echo "⚠️ SIGNPATH_API_TOKEN secret not set — skipping code signing"
+            echo "⚠️ SIGNPATH_API_TOKEN secret not set – skipping code signing"
             echo "outcome=skipped" >> $GITHUB_OUTPUT
             exit 0
           fi
 
-          API="https://app.signpath.io/api/v1/${ORG_ID}"
+          API="https://app.signpath.io/Api/v1/${ORG_ID}"
           SIGNED_COUNT=0
           FAILED_COUNT=0
 
@@ -931,20 +930,40 @@ jobs:
             BASENAME=$(basename "$FILE")
             echo "  → Signing: ${BASENAME}"
 
-            # Submit signing request
-            RESPONSE=$(curl -fsSL -X POST "${API}/signing-requests" \
+            RESPONSE_HEADERS=$(mktemp)
+            RESPONSE_BODY=$(mktemp)
+            HTTP_CODE=$(curl -sS -D "$RESPONSE_HEADERS" -o "$RESPONSE_BODY" -w '%{http_code}' \
+              -X POST "${API}/SigningRequests/SubmitWithArtifact" \
               -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}" \
+              -H "Accept: application/json" \
               -F "projectSlug=${PROJECT}" \
               -F "signingPolicySlug=${POLICY}" \
               -F "artifactConfigurationSlug=${CONFIG}" \
               -F "artifact=@${FILE}" \
-              2>&1) || {
-                echo "::warning::Failed to submit ${BASENAME} for signing: ${RESPONSE}"
-                ((FAILED_COUNT++)) || true
-                continue
-              }
+              -F "description=Release ${TAG_NAME}: ${BASENAME}")
 
-            REQUEST_ID=$(echo "$RESPONSE" | jq -r '.signingRequestId // empty' 2>/dev/null)
+            if [[ "$HTTP_CODE" != "201" ]]; then
+              RESPONSE=$(cat "$RESPONSE_BODY" 2>/dev/null)
+              echo "::warning::Failed to submit ${BASENAME} for signing (HTTP ${HTTP_CODE}): ${RESPONSE}"
+              ((FAILED_COUNT++)) || true
+              rm -f "$RESPONSE_HEADERS" "$RESPONSE_BODY"
+              continue
+            fi
+
+            LOCATION=$(grep -i '^location:' "$RESPONSE_HEADERS" 2>/dev/null \
+              | sed -E 's/^location:[[:space:]]*//' \
+              | tr -d '\r' \
+              | head -1)
+            REQUEST_ID=""
+            if [[ -n "$LOCATION" ]]; then
+              REQUEST_ID=$(printf '%s' "$LOCATION" | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' | tail -1)
+            fi
+            if [[ -z "$REQUEST_ID" ]]; then
+              REQUEST_ID=$(jq -r '.signingRequestId // .SigningRequestId // empty' "$RESPONSE_BODY" 2>/dev/null)
+            fi
+
+            rm -f "$RESPONSE_HEADERS" "$RESPONSE_BODY"
+
             if [[ -z "$REQUEST_ID" ]]; then
               echo "::warning::No signing request ID returned for ${BASENAME}"
               ((FAILED_COUNT++)) || true
@@ -952,63 +971,84 @@ jobs:
             fi
 
             echo "    Request ID: ${REQUEST_ID}"
+            COMPLETED=false
+            POLL_ATTEMPTS=$((WAIT_TIMEOUT / 10))
+            if [[ $((WAIT_TIMEOUT % 10)) -ne 0 ]]; then
+              ((POLL_ATTEMPTS++))
+            fi
+            [[ $POLL_ATTEMPTS -lt 1 ]] && POLL_ATTEMPTS=1
 
-            # Poll for completion (up to 10 minutes)
-            for attempt in $(seq 1 60); do
-              sleep 10
-              STATUS_RESPONSE=$(curl -fsSL "${API}/signing-requests/${REQUEST_ID}" \
-                -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}" 2>/dev/null || echo '{}')
-              STATUS=$(echo "$STATUS_RESPONSE" | jq -r '.status // empty' 2>/dev/null)
+            for ((attempt = 1; attempt <= POLL_ATTEMPTS; attempt++)); do
+              STATUS_RESPONSE=$(curl -fsS \
+                "${API}/SigningRequests/${REQUEST_ID}/Status" \
+                -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}" \
+                -H "Accept: application/json" 2>/dev/null)
+              STATUS=$(printf '%s' "$STATUS_RESPONSE" | jq -r '.status // .Status // empty' 2>/dev/null)
 
               case "$STATUS" in
                 Completed)
-                  # Download signed artefact
-                  DOWNLOAD_URL=$(echo "$STATUS_RESPONSE" | jq -r '.signedArtifactLink // empty' 2>/dev/null)
-                  if [[ -n "$DOWNLOAD_URL" ]]; then
-                    curl -fsSL -o "${FILE}" "${DOWNLOAD_URL}" \
-                      -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}"
+                  SIGNING_DATA=$(curl -fsS \
+                    "${API}/SigningRequests/${REQUEST_ID}" \
+                    -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}" \
+                    -H "Accept: application/json" 2>/dev/null)
+                  DOWNLOAD_URL=$(printf '%s' "$SIGNING_DATA" | jq -r '.signedArtifactLink // .SignedArtifactLink // empty' 2>/dev/null)
+                  [[ -z "$DOWNLOAD_URL" ]] && DOWNLOAD_URL="${API}/SigningRequests/${REQUEST_ID}/SignedArtifact"
+
+                  SIGNED_TMP="${FILE}.signed.tmp"
+                  if curl -fsSL -o "$SIGNED_TMP" "$DOWNLOAD_URL" \
+                    -H "Authorization: Bearer ${SIGNPATH_API_TOKEN}" && [[ -s "$SIGNED_TMP" ]]; then
+                    mv -f "$SIGNED_TMP" "$FILE"
                     echo "    ✅ Signed: ${BASENAME}"
                     ((SIGNED_COUNT++)) || true
                   else
-                    echo "::warning::Signed artefact URL missing for ${BASENAME}"
+                    rm -f "$SIGNED_TMP"
+                    echo "::warning::Could not download signed artefact for ${BASENAME}"
                     ((FAILED_COUNT++)) || true
                   fi
+                  COMPLETED=true
                   break
                   ;;
-                Failed|Denied|Cancelled)
-                  echo "::warning::Signing ${STATUS,,} for ${BASENAME}"
+                Failed|Denied|Canceled|Cancelled)
+                  echo "::warning::Signing ${STATUS} for ${BASENAME}"
                   ((FAILED_COUNT++)) || true
+                  COMPLETED=true
                   break
-                  ;;
-                *)
-                  # Still processing
                   ;;
               esac
 
-              if [[ $attempt -eq 60 ]]; then
-                echo "::warning::Signing timed out for ${BASENAME} after 10 minutes"
-                ((FAILED_COUNT++)) || true
+              if [[ $attempt -lt $POLL_ATTEMPTS ]]; then
+                sleep 10
               fi
             done
+
+            if [[ "$COMPLETED" != "true" ]]; then
+              echo "::warning::Signing timed out for ${BASENAME} after ${WAIT_TIMEOUT} seconds"
+              ((FAILED_COUNT++)) || true
+            fi
           done
 
           echo ""
           echo "🔏 Signing summary: ${SIGNED_COUNT} signed, ${FAILED_COUNT} failed"
+          echo "signed_count=${SIGNED_COUNT}" >> $GITHUB_OUTPUT
 
           if [[ $SIGNED_COUNT -gt 0 ]]; then
             echo "outcome=success" >> $GITHUB_OUTPUT
-            echo "signed_count=${SIGNED_COUNT}" >> $GITHUB_OUTPUT
 
             # Regenerate checksums for signed files
             if [[ -f "dist/SHA256SUMS.txt" ]]; then
               echo "🔄 Regenerating SHA256SUMS.txt with signed binaries..."
               cd dist
-              sha256sum *.exe *.dll *.msi *.tar.gz 2>/dev/null | grep -v SHA256SUMS > SHA256SUMS.txt || true
+              : > SHA256SUMS.txt.new
+              for ASSET in *.exe *.dll *.msi *.tar.gz *.zip *.tgz *.deb *.rpm *.pkg; do
+                [[ -f "$ASSET" ]] || continue
+                sha256sum "$ASSET" >> SHA256SUMS.txt.new
+              done
+              mv SHA256SUMS.txt.new SHA256SUMS.txt
               cd ..
             fi
           elif [[ $FAILED_COUNT -gt 0 ]]; then
             echo "outcome=failure" >> $GITHUB_OUTPUT
-            echo "::warning::Some files failed to sign — releasing unsigned"
+            echo "::warning::Some files failed to sign – releasing unsigned"
           else
             echo "outcome=skipped" >> $GITHUB_OUTPUT
           fi
@@ -1020,12 +1060,12 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           TAG_NAME="${{ steps.version.outputs.tag_name }}"
           
-          # Previous version tag — sourced from 'Gather commit history' step
+          # Previous version tag – sourced from 'Gather commit history' step
           PREV_TAG="${{ steps.commits.outputs.prev_tag }}"
 
-          # Artifact content only on push: 'Download build artifacts' is push-gated, so dist/ never exists on dispatch.
+          # Include build artifact checksums whenever build artefacts were downloaded.
           ALLOW_ARTIFACT_CONTENT="false"
-          if [[ "${EVENT_NAME}" == "push" && "${{ steps.build_workflows.outputs.has_builds }}" == "true" && "${{ steps.check_release.outputs.exists }}" != "true" ]]; then
+          if [[ -d "dist" && -r "dist/SHA256SUMS.txt" ]]; then
             ALLOW_ARTIFACT_CONTENT="true"
           fi
 
@@ -1079,8 +1119,12 @@ jobs:
               while IFS= read -r line; do
                 line="${line//$'\r'/}"
                 [[ -z "$line" ]] && continue
-                HASH=$(echo "$line" | awk '{print $1}')
-                FILE=$(echo "$line" | sed 's/^[a-fA-F0-9]*[ *]*//')
+                if [[ "$line" =~ ^([a-fA-F0-9]{64})[[:space:]]+[*]?([A-Za-z0-9._+-]+)$ ]]; then
+                  HASH="${BASH_REMATCH[1]}"
+                  FILE="${BASH_REMATCH[2]}"
+                else
+                  continue
+                fi
                 [[ -z "$FILE" || "$FILE" == "SHA256SUMS.txt" ]] && continue
                 echo "| ${FILE} | \`${HASH}\` |" >> "$NOTES_FILE"
               done < dist/SHA256SUMS.txt
@@ -1174,9 +1218,9 @@ jobs:
           # Build file list (may be empty if no tarb alls)
           FILES=$(find dist/ -maxdepth 1 -type f ! -name "SHA256SUMS.txt" 2>/dev/null | tr '\n' ' ' || echo "")
           
-          # Create release (idempotent — skip if already exists)
+          # Create release (idempotent – skip if already exists)
           if gh release view "$TAG_NAME" &>/dev/null; then
-            echo "✅ Release $TAG_NAME already exists— skipping creation"
+            echo "✅ Release $TAG_NAME already exists– skipping creation"
           else
             if [[ -n "$FILES" ]]; then
               gh release create "$TAG_NAME" \
@@ -1206,7 +1250,7 @@ jobs:
           PREV_TAG="${{ steps.commits.outputs.prev_tag }}"
           CHECKSUMS_MD=""
 
-          # Read SHA256 for uploaded assets from the GitHub API digest field — no download needed.
+          # Read SHA256 for uploaded assets from the GitHub API digest field – no download needed.
           while IFS=$'\t' read -r asset_name asset_digest; do
             [[ "$asset_name" == "SHA256SUMS.txt" ]] && continue
             SHA="${asset_digest#sha256:}"
@@ -1232,7 +1276,7 @@ jobs:
           CURRENT_BODY=$(gh release view "$TAG_NAME" --json body --jq '.body')
           # Keep everything before ## Checksums (or before --- if no Checksums section yet).
           PRE=$(echo "$CURRENT_BODY" | awk '/^## Checksums$/{exit} /^---$/{exit} {print}')
-          # Reconstruct footer from known values — no need to parse the existing body.
+          # Reconstruct footer from known values – no need to parse the existing body.
           if [[ -n "$PREV_TAG" ]]; then
             FOOTER=$'---\n\n**Full Changelog**: https://github.com/'"${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG_NAME}"$'\n\n---\n*Workflow template from [dev-control](https://github.com/XAOSTECH/dev-control)*'
           else
@@ -1253,7 +1297,7 @@ jobs:
           LATEST_COMMIT=$(git rev-parse refs/tags/latest^{} 2>/dev/null || echo "")
           TARGET_COMMIT=$(git rev-parse "${TAG_NAME}^{}" 2>/dev/null || echo "")
           if [[ -n "$LATEST_COMMIT" && "$LATEST_COMMIT" == "$TARGET_COMMIT" ]]; then
-            echo "✅ 'latest' already points to ${TAG_NAME} — skipping"
+            echo "✅ 'latest' already points to ${TAG_NAME} – skipping"
             exit 0
           fi
 
@@ -1289,7 +1333,7 @@ jobs:
           echo "| Artifacts | ${TARBALL_COUNT} tarball(s) |" >> $GITHUB_STEP_SUMMARY
           echo "| Build Artifacts | ${build_artifact_count:-0} file(s) |" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.code_signing.outputs.outcome }}" == "success" ]]; then
-            echo "| Code Signing | ✅ ${SIGNING_COUNT:-} artefact(s) signed |" >> $GITHUB_STEP_SUMMARY
+            echo "| Code Signing | ✅ ${{ steps.code_signing.outputs.signed_count }} artefact(s) signed |" >> $GITHUB_STEP_SUMMARY
           elif [[ "${{ github.event.inputs.sign_artifacts }}" == "true" ]]; then
             echo "| Code Signing | ⚠️ ${{ steps.code_signing.outputs.outcome || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           fi
@@ -1305,7 +1349,7 @@ jobs:
 
   # Visible placeholder so the Actions log URL never 404s when fix mode is active.
   release_routing:
-    name: Release (skipped — fix mode active)
+    name: Release (skipped – fix mode active)
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.fix_release == 'true'
     steps:
@@ -1315,6 +1359,11 @@ jobs:
           echo "Normal release flow was skipped because fix_release is checked." | tee -a "$GITHUB_STEP_SUMMARY"
           echo "See the **Backfill release notes** job in this run for the active work." | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # ---------------------------------------------------------------------------
+  # Backfill / fix notes for a past release.
+  # Only the GitHub release body is changed – the git tag, its commit SHA, its
+  # GPG signature, and all uploaded assets are untouched.
+  # ---------------------------------------------------------------------------
   fix:
     name: Backfill release notes
     runs-on: ubuntu-latest
@@ -1401,11 +1450,12 @@ jobs:
             if gh release download "$TAG_NAME" --pattern "$asset_name" --dir /tmp/fix-assets --clobber 2>/dev/null; then
               FRESH_HASH=$(sha256sum "/tmp/fix-assets/$asset_name" | awk '{print $1}')
               echo "  fresh SHA256: $FRESH_HASH"
+              # Verify against the accompanying .sha256 sidecar if present
               SIDECAR="${asset_name}.sha256"
               if gh release download "$TAG_NAME" --pattern "$SIDECAR" --dir /tmp/fix-assets --clobber 2>/dev/null; then
                 STORED_HASH=$(awk '{print $1}' "/tmp/fix-assets/$SIDECAR")
                 if [[ "$FRESH_HASH" == "$STORED_HASH" ]]; then
-                  echo "  verified against $SIDECAR — match"
+                  echo "  verified against $SIDECAR – match"
                 else
                   echo "::warning::SHA256 mismatch for $asset_name: fresh=$FRESH_HASH stored=$STORED_HASH"
                 fi
@@ -1449,6 +1499,7 @@ jobs:
 
           printf '\n\n## Installation\n\n' >> "$NOTES_FILE"
 
+          # Use tarball install instructions if a tarball asset exists, otherwise source archive
           TARBALL_ASSET=$(gh release view "$TAG_NAME" --json assets \
             --jq '[.assets[] | select(.name | endswith(".tar.gz"))] | .[0].name // empty')
           INSTALL_SH_PATH=$(find . -name "install.sh" ! -path "./.git/*" -maxdepth 4 | head -1 | sed 's|^\./||')
