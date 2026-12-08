@@ -49,13 +49,16 @@ done
 case "$FORMAT" in vertical|horizontal|both) ;; *) echo "Invalid format: $FORMAT" >&2; exit 1 ;; esac
 case "$FOCUS" in centre|top|bottom|left|right) ;; *) echo "Invalid focus: $FOCUS" >&2; exit 1 ;; esac
 
-if [[ "$DURATION" =~ ^[0-9]+([.][0-9]+)?$ ]] && (( $(jq -n --argjson d "$DURATION" '$d > 60') == 1 )) 2>/dev/null; then
+if [[ "$DURATION" =~ ^[0-9]+([.][0-9]+)?$ ]] &&
+    awk -v duration="$DURATION" 'BEGIN { exit !(duration > 60) }'; then
     echo "[WARN] Truncating Shorts segment to 60 seconds" >&2
     DURATION=60
 fi
 
-read -r IN_W IN_H < <(ffprobe -v error -select_streams v:0 \
-    -show_entries stream=width,height -of csv=p=0:s=' ' "$INPUT")
+PROBE=$(ffprobe -v error -select_streams v:0 \
+    -show_entries stream=width,height -of json "$INPUT")
+IN_W=$(jq -r '.streams[0].width' <<<"$PROBE")
+IN_H=$(jq -r '.streams[0].height' <<<"$PROBE")
 
 NVENC_AVAILABLE=false
 if [[ "$USE_CPU" != true ]] && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q h264_nvenc; then
