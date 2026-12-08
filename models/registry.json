@@ -18,6 +18,14 @@
       "path": "models/highlight_valorant.onnx",
       "base": "yolo26n",
       "games": ["valorant"]
+    },
+    "community-fortnite-yolo11m": {
+      "kind": "community-onnx",
+      "path": "models/community-fortnite-yolo11m.onnx",
+      "base": "fortnite-yolo11m",
+      "source": "https://huggingface.co/jparedesDS/fortnite-yolo11m",
+      "licence": "Hugging Face gated model agreement",
+      "games": ["fortnite"]
     }
   }
 }

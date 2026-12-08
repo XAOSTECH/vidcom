@@ -243,6 +243,24 @@ YouTube Studio can be opened with an isolated named browser profile:
 
 Use the Studio Downloads page to obtain the highest-quality owned source. Browser automation never receives or stores account passwords.
 
+### Community Fortnite weight
+
+VIDCOM also supports the community-maintained Fortnite YOLO11m player/head weight:
+
+1. Open https://huggingface.co/jparedesDS/fortnite-yolo11m
+2. Accept the model agreement.
+3. Create an access token.
+4. Export the token and download the weight:
+
+```bash
+export HF_TOKEN="your-hugging-face-token"
+./scripts/download-community-model.sh --game fortnite --export-onnx
+```
+
+This weight detects Fortnite players and heads. It is not an elimination classifier and
+VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter
+evidence and banner evidence before appearing in the review queue.
+
 ### Clip formats and confirmation
 
 Generate vertical, horizontal or both formats:
