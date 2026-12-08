@@ -192,6 +192,83 @@ Process the manifest:
 ./scripts/train-highlight-model.sh --data datasets/highlight_detection/data.yaml --epochs 100
 ```
 
+### YouTube setup
+
+Create an API key for playlist and category discovery, then export it:
+
+```bash
+export YOUTUBE_API_KEY="your-api-key"
+```
+
+API discovery does not use OAuth and does not download video media.
+
+Create one named OAuth profile for each publishing channel:
+
+```bash
+mkdir -p ~/.config/vidcom/profiles/clips
+cp /path/to/client_secrets.json ~/.config/vidcom/profiles/clips/client_secrets.json
+./scripts/yt-auth.sh --profile clips --setup
+```
+
+Choose the target Google account or brand account in the browser. VIDCOM stores only a refresh token and access token, in a profile directory restricted to the current user.
+
+### Source acquisition
+
+Metadata discovery supports playlists, owned-channel videos and category searches:
+
+```bash
+./scripts/yt-fetch.sh find-playlist "Fortnite"
+./scripts/yt-fetch.sh list-playlist "PLxxxxxxxx"
+./scripts/yt-fetch.sh channel-videos "UCxxxxxxxx"
+./scripts/yt-fetch.sh category-videos gaming 50
+```
+
+Local exports and downloaded VODs can be imported directly:
+
+```bash
+./scripts/yt-fetch.sh import-local /path/to/vods
+```
+
+yt-dlp is available only by explicit opt-in for owned and authorised videos:
+
+```bash
+./scripts/yt-fetch.sh download "video-id" --method yt-dlp
+```
+
+YouTube Studio can be opened with an isolated named browser profile:
+
+```bash
+./scripts/yt-fetch.sh studio "channel-id" studio
+```
+
+Use the Studio Downloads page to obtain the highest-quality owned source. Browser automation never receives or stores account passwords.
+
+### Clip formats and confirmation
+
+Generate vertical, horizontal or both formats:
+
+```bash
+./scripts/process-batch.sh stream.mp4 --auto --game fortnite --format vertical
+./scripts/process-batch.sh stream.mp4 --auto --game fortnite --format horizontal
+./scripts/process-batch.sh stream.mp4 --auto --game fortnite --format both
+```
+
+Long unattended runs should require confirmation before upload:
+
+```bash
+./scripts/process-batch.sh stream.mp4 --auto --game fortnite --format both --require-confirmation --upload
+./scripts/review-clips.sh list pending
+./scripts/review-clips.sh confirm 42 "Correct highlight"
+./scripts/review-clips.sh reject 43 "False positive"
+```
+
+Schedule repeated batch runs, with confirmation still required before upload:
+
+```bash
+./scripts/schedule-batch.sh install "0 3 * * *" -- /workspaces/CST/vidcom/output/source/vod.mp4 --auto --game fortnite --format both --require-confirmation
+./scripts/schedule-batch.sh list
+```
+
 ---
 
 ## ⚙️ Configuration

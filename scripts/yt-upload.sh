@@ -34,6 +34,7 @@ while [[ $# -gt 0 && "$1" == --* ]]; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+YOUTUBE_UPLOAD_BASE="${YOUTUBE_UPLOAD_BASE:-https://www.googleapis.com/upload/youtube/v3}"
 
 # Colours
 RED='\033[0;31m'
@@ -188,7 +189,7 @@ HEADERS_FILE=$(mktemp)
 trap "rm -f $HEADERS_FILE" EXIT
 
 HTTP_CODE=$(curl -s -X POST \
-    "https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status&uploadType=resumable&notifySubscribers=false" \
+    "${YOUTUBE_UPLOAD_BASE}/videos?part=snippet,status&uploadType=resumable&notifySubscribers=false" \
     -H "Authorization: Bearer $ACCESS_TOKEN" \
     -H "Content-Type: application/json; charset=UTF-8" \
     -H "X-Upload-Content-Type: $MIME_TYPE" \

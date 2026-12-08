@@ -89,7 +89,7 @@ setup_oauth() {
 
     local chromium_script="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}/setup-chromium.sh"
     if [[ -x "$chromium_script" ]]; then
-        "$chromium_script" oauth "--url=$auth_url" >/dev/null 2>&1 || true
+        "$chromium_script" oauth "--url=$auth_url" "--profile=$PROFILE" >/dev/null 2>&1 || true
     elif command -v xdg-open >/dev/null; then
         xdg-open "$auth_url" >/dev/null 2>&1 || true
     fi

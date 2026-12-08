@@ -7,6 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 OUTPUT_DIR="${PROJECT_DIR}/output/source"
 PROCESSED_DB="${PROJECT_DIR}/models/processed.db"
+YOUTUBE_API_BASE="${YOUTUBE_API_BASE:-https://www.googleapis.com}"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -115,7 +116,7 @@ list_playlist() {
     local total=0
     while (( total < limit )); do
         local page_size=$(( limit - total < 50 ? limit - total : 50 ))
-        local url="https://www.googleapis.com/youtube/v3/playlistItems"
+        local url="${YOUTUBE_API_BASE}/youtube/v3/playlistItems"
         local response
         response=$(curl -fsS --get "$url" \
             --data-urlencode "key=$API_KEY" \
@@ -133,7 +134,7 @@ list_playlist() {
 find_playlist() {
     api_key_required
     local name="$1" limit="${2:-10}"
-    curl -fsS --get "https://www.googleapis.com/youtube/v3/search" \
+    curl -fsS --get "${YOUTUBE_API_BASE}/youtube/v3/search" \
         --data-urlencode "key=$API_KEY" \
         --data-urlencode "part=snippet" \
         --data-urlencode "type=playlist" \
@@ -145,7 +146,7 @@ find_playlist() {
 channel_videos() {
     api_key_required
     local channel_id="$1" limit="${2:-50}"
-    curl -fsS --get "https://www.googleapis.com/youtube/v3/search" \
+    curl -fsS --get "${YOUTUBE_API_BASE}/youtube/v3/search" \
         --data-urlencode "key=$API_KEY" \
         --data-urlencode "part=snippet" \
         --data-urlencode "channelId=$channel_id" \
@@ -160,7 +161,7 @@ category_videos() {
     api_key_required
     local category="$1" limit="${2:-50}" category_id_value
     category_id_value=$(category_id "$category")
-    curl -fsS --get "https://www.googleapis.com/youtube/v3/search" \
+    curl -fsS --get "${YOUTUBE_API_BASE}/youtube/v3/search" \
         --data-urlencode "key=$API_KEY" \
         --data-urlencode "part=snippet" \
         --data-urlencode "type=video" \
@@ -173,7 +174,7 @@ category_videos() {
 
 video_info() {
     api_key_required
-    curl -fsS --get "https://www.googleapis.com/youtube/v3/videos" \
+    curl -fsS --get "${YOUTUBE_API_BASE}/youtube/v3/videos" \
         --data-urlencode "key=$API_KEY" \
         --data-urlencode "part=snippet,contentDetails,status,statistics" \
         --data-urlencode "id=$1" |
