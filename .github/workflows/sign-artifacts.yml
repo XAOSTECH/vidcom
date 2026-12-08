@@ -118,14 +118,14 @@ jobs:
           ORG_ID="${VAR_ORG_ID}"
 
           if [[ -z "$ORG_ID" ]]; then
-            echo "⚠️ SIGNPATH_ORG_ID not set — skipping code signing"
+            echo "⚠️ SIGNPATH_ORG_ID not set – skipping code signing"
             echo "ℹ️ See: https://github.com/XAOSTECH/dev-control/blob/main/docs/SIGNING.md"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           if [[ -z "$PROJECT" ]]; then
-            echo "⚠️ SIGNPATH_PROJECT_SLUG not set — skipping code signing"
+            echo "⚠️ SIGNPATH_PROJECT_SLUG not set – skipping code signing"
             echo "ℹ️ Set the SIGNPATH_PROJECT_SLUG repo variable to enable signing"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0

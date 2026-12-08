@@ -13,6 +13,7 @@ on:
       - main
       - master
       - develop
+  merge_group:
   schedule:
     # Mon/Wed/Fri at 02:00 UTC — frequent enough for dashboard freshness, not every day
     - cron: '0 2 * * 1,3,5'
@@ -47,31 +48,63 @@ jobs:
       - name: Detect CodeQL languages from repository contents
         id: detect
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          files="$(git ls-files)"
+          tracked_files="$(git ls-files --stage | awk '$1 != "160000" {print $4}')"
           langs=()
-          want() { grep -qiE "$1" <<<"$files"; }
-          # Map repository contents to the CodeQL languages worth analysing.
-          if want '(^|/)\.github/workflows/.*\.ya?ml$';                              then langs+=(actions); fi
-          if want '\.(js|jsx|mjs|cjs|ts|tsx)$';                                      then langs+=(javascript-typescript); fi
-          if want '\.py$|(^|/)(requirements\.txt|pyproject\.toml|setup\.py|Pipfile)$'; then langs+=(python); fi
-          if want '\.rb$|(^|/)(Gemfile|.+\.gemspec)$';                               then langs+=(ruby); fi
-          if want '\.(java|kt|kts)$';                                                then langs+=(java-kotlin); fi
-          if want '\.cs$|\.(csproj|sln)$';                                           then langs+=(csharp); fi
-          if want '(^|/)(CMakeLists\.txt|meson\.build|Makefile|makefile)$'; then
-            langs+=(c-cpp)
-          elif want '\.(c|cc|cpp|cxx)$' && want '(^|/).*\.sln$|(^|/).*\.vcxproj$'; then
-            langs+=(c-cpp)
+          want_file() { grep -qiE "$1" <<<"$tracked_files"; }
+          add_lang() {
+            local candidate="$1"
+            local existing
+            for existing in "${langs[@]}"; do
+              [[ "$existing" == "$candidate" ]] && return 0
+            done
+            langs+=("$candidate")
+          }
+          has_c_cpp_sources=false
+          if want_file '\.(c|cc|cpp|cxx|m|mm)$'; then
+            has_c_cpp_sources=true
           fi
-          if want '\.go$|(^|/)go\.mod$';                                             then langs+=(go); fi
-          if want '\.rs$|(^|/)Cargo\.toml$';                                         then langs+=(rust); fi
-          if want '\.swift$|(^|/)Package\.swift$';                                   then langs+=(swift); fi
 
-          # build-mode none needs no build toolchain (actions, js/ts, python, ruby, java-kotlin, csharp, rust); compiled languages (c-cpp, go, swift) use autobuild, and swift additionally requires a macOS runner.
+          # GitHub Actions is detected from tracked workflow files.
+          if want_file '(^|/)\.github/workflows/.*\.ya?ml$'; then add_lang actions; fi
+
+          # Source languages come from GitHub's repository languages API. This
+          # avoids false C/C++ matches from submodule gitlinks and build metadata.
+          repo_languages="$(gh api "repos/$GITHUB_REPOSITORY/languages" --jq 'keys[]' 2>/dev/null || true)"
+          if [[ -n "$repo_languages" ]]; then
+            while IFS= read -r repo_language; do
+              case "$repo_language" in
+                JavaScript|TypeScript) add_lang javascript-typescript ;;
+                Python) add_lang python ;;
+                Ruby) add_lang ruby ;;
+                Java|Kotlin) add_lang java-kotlin ;;
+                C#) add_lang csharp ;;
+                C|C++) [[ "$has_c_cpp_sources" == true ]] && add_lang c-cpp ;;
+                Go) add_lang go ;;
+                Rust) add_lang rust ;;
+                Swift) add_lang swift ;;
+              esac
+            done <<<"$repo_languages"
+          else
+            # Fallback for API/authentication failures.
+            if want_file '\.(js|jsx|mjs|cjs|ts|tsx)$';                                      then add_lang javascript-typescript; fi
+            if want_file '\.py$|(^|/)(requirements\.txt|pyproject\.toml|setup\.py|Pipfile)$'; then add_lang python; fi
+            if want_file '\.rb$|(^|/)(Gemfile|.+\.gemspec)$';                               then add_lang ruby; fi
+            if want_file '\.(java|kt|kts)$';                                                then add_lang java-kotlin; fi
+            if want_file '\.cs$|\.(csproj|sln)$';                                           then add_lang csharp; fi
+            if [[ "$has_c_cpp_sources" == true ]]; then add_lang c-cpp; fi
+            if want_file '\.go$|(^|/)go\.mod$';                                             then add_lang go; fi
+            if want_file '\.rs$|(^|/)Cargo\.toml$';                                         then add_lang rust; fi
+            if want_file '\.swift$|(^|/)Package\.swift$';                                   then add_lang swift; fi
+          fi
+
+          # build-mode none needs no build toolchain. C/C++ also uses none because many inheriting repos require bespoke toolchains that CodeQL autobuild cannot invoke.
           json='['; sep=''
           for l in ${langs[@]+"${langs[@]}"}; do
-            case "$l" in c-cpp|go|swift) mode=autobuild ;; *) mode=none ;; esac
+            case "$l" in go|swift) mode=autobuild ;; *) mode=none ;; esac
             case "$l" in swift) runner=macos-latest ;; *) runner=ubuntu-latest ;; esac
             json+="${sep}{\"language\":\"${l}\",\"build-mode\":\"${mode}\",\"runner\":\"${runner}\"}"
             sep=','
@@ -142,7 +175,7 @@ jobs:
             echo ""
             echo "- **Detected languages**: \`${{ needs.detect.outputs.languages }}\`"
             echo "- **Query suite**: security-and-quality (advanced security + maintainability)"
-            echo "- **Build modes**: none for interpreted/actions, autobuild for compiled"
+            echo "- **Build modes**: none by default (including C/C++), autobuild for Go and Swift"
             echo "- **Triggers**: pushes and PRs to the default branch, Mon/Wed/Fri 02:00 UTC, manual dispatch"
             echo "- **Analysis result**: ${{ needs.analyse.result }}"
             echo ""
@@ -150,3 +183,251 @@ jobs:
             echo ""
             echo "Review findings in the [code-scanning alerts](../../security/code-scanning)."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  action-dependencies:
+    name: Update pinned action dependencies
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push'
+          && (github.ref == 'refs/heads/main'
+              || github.ref == 'refs/heads/master'))
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Generate App Token
+        id: app_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets['XB_CI'] }}
+          private-key: ${{ secrets['XB_PK'] }}
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
+
+      - name: Setup bot identity
+        id: bot_identity
+        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        with:
+          gpg-private-key: ${{ secrets['XB_GK'] }}
+          gpg-passphrase: ${{ secrets['XB_GP'] }}
+          user-token: ${{ secrets['XB_UT'] }}
+          bot-name: ${{ vars.BOT_NAME || 'xaos-bot' }}
+
+      - name: Resolve and update action dependencies
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          BOT_IDENTITY_OUTCOME: ${{ steps.bot_identity.outputs.gpg-outcome }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${GITHUB_REF_NAME:-}" ]]; then
+            git fetch origin "$GITHUB_REF_NAME"
+            git pull --ff-only origin "$GITHUB_REF_NAME" 2>/dev/null || true
+          fi
+
+          declare -A latest_tag_cache latest_sha_cache
+          changed=()
+          mapfile -t workflow_files < <({
+            find .github/workflows -maxdepth 1 -type f -name '*.yml' -print
+          } | sort -u)
+
+          resolve_latest_tag() {
+            local repo="$1"
+            if [[ -n "${latest_tag_cache[$repo]+x}" ]]; then
+              LATEST_TAG="${latest_tag_cache[$repo]}"
+              return
+            fi
+
+            local tags_file
+            tags_file=$(mktemp)
+            gh api "repos/$repo/tags?per_page=100" --paginate --jq '.[].name' \
+              2>/dev/null > "$tags_file" || true
+            if [[ ! -s "$tags_file" ]]; then
+              gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[].tag_name' \
+                2>/dev/null > "$tags_file" || true
+            fi
+
+            local latest_number
+            latest_number=$(
+              grep -E '^v?[0-9]+([.][0-9]+){0,2}$' "$tags_file" 2>/dev/null \
+                | sed 's/^v//' \
+                | sort -Vu \
+                | tail -1
+            )
+            rm -f "$tags_file"
+
+            LATEST_TAG=""
+            if [[ -n "$latest_number" ]]; then
+              while IFS= read -r candidate; do
+                if [[ "${candidate#v}" == "$latest_number" ]]; then
+                  LATEST_TAG="$candidate"
+                  break
+                fi
+              done < <({
+                gh api "repos/$repo/tags?per_page=100" --paginate --jq '.[].name' 2>/dev/null
+                gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[].tag_name' 2>/dev/null
+              } | sort -u)
+            fi
+
+            latest_tag_cache["$repo"]="$LATEST_TAG"
+          }
+
+          resolve_latest_sha() {
+            local repo="$1"
+            local tag="$2"
+            local cache_key="${repo}@${tag}"
+            if [[ -n "${latest_sha_cache[$cache_key]+x}" ]]; then
+              LATEST_SHA="${latest_sha_cache[$cache_key]}"
+              return
+            fi
+
+            LATEST_SHA=$(gh api "repos/$repo/commits/$tag" --jq '.sha' 2>/dev/null || true)
+            if [[ ! "$LATEST_SHA" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+              LATEST_SHA=$(
+                git ls-remote "https://github.com/$repo.git" \
+                  "refs/tags/$tag" "refs/tags/$tag^{}" 2>/dev/null \
+                  | awk '{print $1}' \
+                  | tail -1
+              )
+            fi
+            latest_sha_cache["$cache_key"]="$LATEST_SHA"
+          }
+
+          for file in "${workflow_files[@]}"; do
+            cp "$file" "$file.bak"
+            tmp_file=$(mktemp)
+
+            while IFS= read -r line || [[ -n "$line" ]]; do
+              if [[ "$line" =~ ^([[:space:]]*uses:[[:space:]]*)([^@[:space:]#]+)@([^[:space:]#]+)([[:space:]]*#[[:space:]]*.*)?$ ]]; then
+                prefix="${BASH_REMATCH[1]}"
+                action="${BASH_REMATCH[2]}"
+                ref="${BASH_REMATCH[3]}"
+                suffix="${BASH_REMATCH[4]:-}"
+
+                [[ "$action" == ./* || "$action" == docker://* ]] && {
+                  printf '%s\n' "$line" >> "$tmp_file"
+                  continue
+                }
+
+                IFS='/' read -r owner name rest <<< "$action"
+                [[ -z "$owner" || -z "$name" ]] && {
+                  printf '%s\n' "$line" >> "$tmp_file"
+                  continue
+                }
+                repo="$owner/$name"
+
+                resolve_latest_tag "$repo"
+                [[ -z "$LATEST_TAG" ]] && {
+                  printf '%s\n' "$line" >> "$tmp_file"
+                  continue
+                }
+
+                if [[ "$ref" =~ ^[0-9A-Fa-f]{40}$ ]]; then
+                  latest_number="${LATEST_TAG#v}"
+                  if [[ "$suffix" =~ \#[[:space:]]*v?([0-9]+([.][0-9]+){0,2}) ]]; then
+                    current_number="${BASH_REMATCH[1]}"
+                    higher_number=$(
+                      printf '%s\n%s\n' "$current_number" "$latest_number" \
+                        | sort -Vu \
+                        | tail -1
+                    )
+                    if [[ "$higher_number" == "$current_number" && "$latest_number" != "$current_number" ]]; then
+                      printf '%s\n' "$line" >> "$tmp_file"
+                      continue
+                    fi
+                  fi
+                  resolve_latest_sha "$repo" "$LATEST_TAG"
+                  [[ ! "$LATEST_SHA" =~ ^[0-9A-Fa-f]{40}$ ]] && {
+                    printf '%s\n' "$line" >> "$tmp_file"
+                    continue
+                  }
+                  expected_suffix=" # $LATEST_TAG"
+                  if [[ "$ref" != "$LATEST_SHA" || "$suffix" != "$expected_suffix" ]]; then
+                    printf '%s%s@%s%s\n' "$prefix" "$action" "$LATEST_SHA" "$expected_suffix" >> "$tmp_file"
+                  else
+                    printf '%s\n' "$line" >> "$tmp_file"
+                  fi
+                elif [[ "$ref" =~ ^v?[0-9]+([.][0-9]+){0,2}$ ]]; then
+                  latest_number="${LATEST_TAG#v}"
+                  if [[ "$ref" =~ ^v?[0-9]+$ ]]; then
+                    latest_major="${latest_number%%.*}"
+                    ref_major="${ref#v}"
+                    if (( 10#$latest_major < 10#$ref_major)); then
+                      printf '%s\n' "$line" >> "$tmp_file"
+                      continue
+                    fi
+                    if [[ "$ref" == v* ]]; then
+                      new_ref="v$latest_major"
+                    else
+                      new_ref="$latest_major"
+                    fi
+                  else
+                    ref_number="${ref#v}"
+                    higher_number=$(
+                      printf '%s\n%s\n' "$ref_number" "$latest_number" \
+                        | sort -Vu \
+                        | tail -1
+                    )
+                    if [[ "$higher_number" == "$ref_number" && "$latest_number" != "$ref_number" ]]; then
+                      printf '%s\n' "$line" >> "$tmp_file"
+                      continue
+                    fi
+                    new_ref="$LATEST_TAG"
+                  fi
+                  if [[ "$new_ref" != "$ref" ]]; then
+                    printf '%s%s@%s%s\n' "$prefix" "$action" "$new_ref" "$suffix" >> "$tmp_file"
+                  else
+                    printf '%s\n' "$line" >> "$tmp_file"
+                  fi
+                else
+                  printf '%s\n' "$line" >> "$tmp_file"
+                fi
+              else
+                printf '%s\n' "$line" >> "$tmp_file"
+              fi
+            done < "$file"
+            mv "$tmp_file" "$file"
+
+            if ! diff -q "$file.bak" "$file" >/dev/null 2>&1; then
+              changed+=("$file")
+              diff -u "$file.bak" "$file" || true
+            fi
+            rm -f "$file.bak"
+          done
+
+          if [[ ${#changed[@]} -eq 0 ]]; then
+            echo "Action dependencies are already on source-resolved latest stable tags" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "Updated source-resolved action dependencies in:" >> "$GITHUB_STEP_SUMMARY"
+          printf '  - %s\n' "${changed[@]}" | sort -u >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$BOT_IDENTITY_OUTCOME" != "success" ]]; then
+            echo "::error::Bot GPG identity is required for protected-branch pull requests"
+            exit 1
+          fi
+          BRANCH_NAME="chore/update-actions-$(date -u +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH_NAME"
+          git add .github/workflows/
+          git commit -S -m "chore(workflows): update source-resolved action dependencies" \
+            -m "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          git push origin "$BRANCH_NAME"
+          gh label create dependencies --description "Dependency update" --color "0075CA" 2>/dev/null || true
+          gh label create automerge --description "Automatically merge this PR" --color "3BEF67" 2>/dev/null || true
+          PR_URL=$(gh pr create \
+            --repo "${{ github.repository }}" \
+            --title "chore: Update source-resolved action dependencies" \
+            --body "Automated source-resolved updates for pinned GitHub Actions. The signed branch is submitted for normal pull request review and required CodeQL status checks." \
+            --base "${{ github.ref_name }}" \
+            --head "$BRANCH_NAME" \
+            --label "dependencies,automerge")
+          PR_NUMBER=${PR_URL##*/}
+          git commit --amend --no-edit \
+            --trailer "PR: #$PR_NUMBER" \
+            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          git push origin "$BRANCH_NAME" --force-with-lease
+          echo "Pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"

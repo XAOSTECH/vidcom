@@ -82,7 +82,8 @@ jobs:
             exit 0
           fi
           
-          jq -r '.[] | if .level == "error" then "::error" elif .level == "warning" then "::warning" else "::notice" end + " file=\(.file),line=\(.line),col=\(.column)::[SC\(.code)] \(.message) — https://www.shellcheck.net/wiki/SC\(.code)"' \
+          # Emit annotations at the correct severity level so errors show red in the PR
+          jq -r '.[] | if .level == "error" then "::error" elif .level == "warning" then "::warning" else "::notice" end + " file=\(.file),line=\(.line),col=\(.column)::[SC\(.code)] \(.message) – https://www.shellcheck.net/wiki/SC\(.code)"' \
             /tmp/lint/results.json 2>/dev/null || true
 
       - name: Generate suggestions markdown
@@ -297,7 +298,7 @@ jobs:
             echo "--------------"
             echo "## ❌ Errors" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
-            jq -r '.[] | select(.level=="error") | "- `\(.file):\(.line)` [SC\(.code)] \(.message) — [wiki](https://www.shellcheck.net/wiki/SC\(.code))"' \
+            jq -r '.[] | select(.level=="error") | "- `\(.file):\(.line)` [SC\(.code)] \(.message) – [wiki](https://www.shellcheck.net/wiki/SC\(.code))"' \
               /tmp/lint/results.json 2>/dev/null >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
           fi

@@ -599,7 +599,7 @@ jobs:
             fi
             
             # Fetch latest from remote
-            # Fetch latest from remote — try configured branch then common fallbacks
+            # Fetch latest from remote – try configured branch then common fallbacks
             RESOLVED_BRANCH=""
             for try_branch in "$branch" main Main master Master; do
               if git fetch origin "$try_branch" --quiet 2>/dev/null; then
@@ -608,7 +608,7 @@ jobs:
               fi
             done
             if [[ -z "$RESOLVED_BRANCH" ]]; then
-              echo "  ⚠️ Failed to fetch any branch for $name — skipping"
+              echo "  ⚠️ Failed to fetch any branch for $name – skipping"
               cd "$GITHUB_WORKSPACE"
               continue
             fi
@@ -671,7 +671,7 @@ jobs:
             cd "$path"
             
             # Get branch to update to
-            # Get branch to update to — try configured branch then common fallbacks
+            # Get branch to update to – try configured branch then common fallbacks
             branch=$(git config --file "$GITHUB_WORKSPACE/.gitmodules" --get "submodule.$name.branch" 2>/dev/null || echo "main")
             RESOLVED_BRANCH=""
             for try_branch in "$branch" main Main master Master; do
@@ -681,14 +681,14 @@ jobs:
               fi
             done
             if [[ -z "$RESOLVED_BRANCH" ]]; then
-              echo "  ⚠️ Could not fetch any branch for $name — skipping"
+              echo "  ⚠️ Could not fetch any branch for $name – skipping"
               echo "- ⚠️ **$name**: skipped (no fetchable branch)" >> $GITHUB_STEP_SUMMARY
               cd "$GITHUB_WORKSPACE"
               continue
             fi
             
             if ! git checkout "origin/$RESOLVED_BRANCH" --quiet 2>/dev/null; then
-              echo "  ⚠️ checkout failed for $name — skipping"
+              echo "  ⚠️ checkout failed for $name – skipping"
               echo "- ⚠️ **$name**: skipped (checkout failed)" >> $GITHUB_STEP_SUMMARY
               cd "$GITHUB_WORKSPACE"
               continue
@@ -1160,18 +1160,19 @@ jobs:
 
           if [[ -z "$LAST_VIZ_SHA" ]]; then
             COMMITS_SINCE=999
-            echo "ℹ️ No previous tree-viz found — will generate" | tee -a $GITHUB_STEP_SUMMARY
+            echo "ℹ️ No previous tree-viz found – will generate" | tee -a $GITHUB_STEP_SUMMARY
           else
             COMMITS_SINCE=$(git rev-list --count "${LAST_VIZ_SHA}..HEAD" 2>/dev/null || echo "0")
             echo "📊 Commits since last tree-viz: $COMMITS_SINCE (threshold: $TREE_VIZ_THRESHOLD)" | tee -a $GITHUB_STEP_SUMMARY
           fi
 
           if [[ $COMMITS_SINCE -ge $TREE_VIZ_THRESHOLD ]]; then
-            echo "✅ Threshold met — triggering tree-viz workflow" | tee -a $GITHUB_STEP_SUMMARY
+            echo "✅ Threshold met – triggering tree-viz workflow" | tee -a $GITHUB_STEP_SUMMARY
             _BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             gh workflow run tree-viz.yml --ref ${{ github.ref_name }}
             echo "triggered=true" >> $GITHUB_OUTPUT
 
+            # Wait for the dispatched run to appear and report its conclusion.
             _RUN_ID=""
             for _i in 1 2 3 4 5 6; do
               sleep 15
@@ -1185,13 +1186,13 @@ jobs:
               if gh run watch "$_RUN_ID" --exit-status 2>/dev/null; then
                 echo "✅ **tree-viz.yml completed** (run $_RUN_ID)" >> $GITHUB_STEP_SUMMARY
               else
-                echo "❌ **tree-viz.yml failed** (run $_RUN_ID) — check the run for details" >> $GITHUB_STEP_SUMMARY
+                echo "❌ **tree-viz.yml failed** (run $_RUN_ID) – check the run for details" >> $GITHUB_STEP_SUMMARY
               fi
             else
               echo "⚠️ Could not locate the dispatched tree-viz run to monitor" >> $GITHUB_STEP_SUMMARY
             fi
           else
-            echo "ℹ️ Below threshold — skipping ($COMMITS_SINCE < $TREE_VIZ_THRESHOLD)" | tee -a $GITHUB_STEP_SUMMARY
+            echo "ℹ️ Below threshold – skipping ($COMMITS_SINCE < $TREE_VIZ_THRESHOLD)" | tee -a $GITHUB_STEP_SUMMARY
             echo "triggered=false" >> $GITHUB_OUTPUT
           fi
 
