@@ -263,6 +263,18 @@ If download returns HTTP 403, diagnose the account and repository access:
 ./scripts/download-community-model.sh --diagnose
 ```
 
+To request access and wait for manual approval:
+
+```bash
+./scripts/download-community-model.sh \
+  --game fortnite \
+  --export-onnx \
+  --request-access \
+  --wait-for-access
+```
+
+The browser flow cannot impersonate or bypass the repository owner's manual approval.
+
 For fine-grained tokens, scope repository read access to `jparedesDS/fortnite-yolo11m`
 and enable gated-repository access. Accept the model agreement using the same account.
 

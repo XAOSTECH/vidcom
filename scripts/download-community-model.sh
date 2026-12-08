@@ -27,6 +27,7 @@ usage() {
     cat <<'EOF'
 Usage: download-community-model.sh [--game fortnite] [--export-onnx]
   download-community-model.sh --diagnose
+  download-community-model.sh --request-access [--wait-for-access]
 
 Environment:
   HF_REPO_ACCESS_TOKEN  Hugging Face access token for a gated model
@@ -43,12 +44,18 @@ EOF
 GAME="fortnite"
 EXPORT_ONNX=false
 DIAGNOSE=false
+REQUEST_ACCESS=false
+WAIT_FOR_ACCESS=false
+WAIT_SECONDS=900
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --game) GAME="$2"; shift 2 ;;
         --export-onnx) EXPORT_ONNX=true; shift ;;
         --diagnose) DIAGNOSE=true; shift ;;
+        --request-access) REQUEST_ACCESS=true; shift ;;
+        --wait-for-access) WAIT_FOR_ACCESS=true; shift ;;
+        --wait-seconds) WAIT_SECONDS="$2"; shift 2 ;;
         --help|-h) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -89,6 +96,49 @@ if [[ "$DIAGNOSE" == true ]]; then
     exit 0
 fi
 
+open_gate_request() {
+    local model_page="https://huggingface.co/jparedesDS/fortnite-yolo11m"
+    local chromium_script="$SCRIPT_DIR/setup-chromium.sh"
+    echo "Opening the gated repository request page in VIDCOM Chromium."
+    echo "Sign in as HFU0037 and click 'Agree and send request to access repo'."
+    if [[ -x "$chromium_script" ]]; then
+        "$chromium_script" oauth "--url=$model_page" "--profile=hf-gated" >/dev/null 2>&1 ||
+            echo "Could not launch Chromium automatically." >&2
+    elif command -v xdg-open >/dev/null; then
+        xdg-open "$model_page" >/dev/null 2>&1 || true
+    else
+        echo "Open $model_page in your browser." >&2
+    fi
+}
+
+check_model_access() {
+    curl -sS -o /dev/null -w '%{http_code}' \
+        -H "Authorization: Bearer $HF_REPO_ACCESS_TOKEN" \
+        "$url"
+}
+
+if [[ "$REQUEST_ACCESS" == true ]]; then
+    open_gate_request
+fi
+
+if [[ "$WAIT_FOR_ACCESS" == true ]]; then
+    echo "Waiting up to $WAIT_SECONDS seconds for gated repository approval."
+    elapsed=0
+    while (( elapsed < WAIT_SECONDS )); do
+        status=$(check_model_access)
+        if [[ "$status" == "200" ]]; then
+            echo "Gated repository access granted."
+            break
+        fi
+        sleep 10
+        elapsed=$((elapsed + 10))
+    done
+    [[ "$status" == "200" ]] || {
+        echo "Timed out waiting for gated repository approval." >&2
+        exit 1
+    }
+fi
+
 mkdir -p "$MODEL_DIR"
 pt_file="$MODEL_DIR/fortnite-yolo11m.pt"
 url="https://huggingface.co/jparedesDS/fortnite-yolo11m/resolve/main/fortnite-yolo11m.pt"
@@ -99,12 +149,39 @@ if ! curl -fL --retry 5 --retry-delay 10 \
     "$url" -o "$tmp_file"; then
     rm -f "$tmp_file"
     echo "Hugging Face download denied (HTTP 403)." >&2
-    echo "Open $url or the model page, accept the gated terms as the account" >&2
-    echo "that owns this token. For fine-grained tokens, scope read access to" >&2
-    echo "jparedesDS/fortnite-yolo11m and include gated-repository access." >&2
-    exit 1
+    open_gate_request
+    if [[ "$WAIT_FOR_ACCESS" == true ]]; then
+        echo "Waiting up to $WAIT_SECONDS seconds for gated repository approval."
+        elapsed=0
+        status="403"
+        while (( elapsed < WAIT_SECONDS )); do
+            status=$(check_model_access)
+            if [[ "$status" == "200" ]]; then
+                break
+            fi
+            sleep 10
+            elapsed=$((elapsed + 10))
+        done
+        if [[ "$status" == "200" ]]; then
+            if curl -fL --retry 5 --retry-delay 10 \
+                -H "Authorization: Bearer $HF_REPO_ACCESS_TOKEN" \
+                "$url" -o "$tmp_file"; then
+                mv "$tmp_file" "$pt_file"
+            else
+                rm -f "$tmp_file"
+                echo "Download still denied after approval." >&2
+                exit 1
+            fi
+        else
+            echo "Access request remains pending or was not granted." >&2
+            exit 1
+        fi
+    else
+        echo "Rerun this command after the access request is approved." >&2
+        exit 1
+    fi
 fi
-mv "$tmp_file" "$pt_file"
+[[ -f "$pt_file" ]] || mv "$tmp_file" "$pt_file"
 
 echo "$pt_file"
 
