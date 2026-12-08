@@ -257,6 +257,15 @@ export HF_TOKEN="your-hugging-face-token"
 ./scripts/download-community-model.sh --game fortnite --export-onnx
 ```
 
+If download returns HTTP 403, diagnose the account and repository access:
+
+```bash
+./scripts/download-community-model.sh --diagnose
+```
+
+For fine-grained tokens, scope repository read access to `jparedesDS/fortnite-yolo11m`
+and enable gated-repository access. Accept the model agreement using the same account.
+
 This weight detects Fortnite players and heads. It is not an elimination classifier and
 VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter
 evidence and banner evidence before appearing in the review queue.
