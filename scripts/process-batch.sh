@@ -14,6 +14,22 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 VIDCOM="${PROJECT_DIR}/build/vidcom"
 
+dotenv_file="$PROJECT_DIR/.env"
+if [[ -f "$dotenv_file" ]]; then
+    while IFS='=' read -r key value || [[ -n "${key:-}${value:-}" ]]; do
+        key="${key//[[:space:]]/}"
+        [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        [[ -n "$value" ]] || continue
+        value="${value%$'\r'}"
+        value="${value%\"}"
+        value="${value#\"}"
+        value="${value%\'}"
+        value="${value#\'}"
+        printf -v "$key" '%s' "$value"
+        export "$key"
+    done < "$dotenv_file"
+fi
+
 # Colours
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -25,6 +41,19 @@ log_info()  { echo -e "${GREEN}[INFO]${NC} $1"; }
 log_warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step()  { echo -e "${CYAN}[STEP]${NC} $1"; }
+
+timestamp_to_seconds() {
+    local timestamp="$1"
+    local hours=0 minutes=0 seconds=0
+    IFS=':' read -r -a parts <<<"$timestamp"
+    case "${#parts[@]}" in
+        1) seconds="${parts[0]}" ;;
+        2) minutes="${parts[0]}"; seconds="${parts[1]}" ;;
+        3) hours="${parts[0]}"; minutes="${parts[1]}"; seconds="${parts[2]}" ;;
+        *) return 1 ;;
+    esac
+    echo "$((10#$hours * 3600 + 10#$minutes * 60))+$seconds" | bc
+}
 
 # Defaults
 OUTPUT_DIR="${PROJECT_DIR}/output"
@@ -160,11 +189,13 @@ detect_highlights() {
     
     # Fortnite has no icon kill-feed -> use the OCR detector (teacher) instead of the YOLO/ONNX path. It also harvests training data for the Crispy model.
     if [[ "${GAME,,}" == "fortnite" ]]; then
-        local py="${PROJECT_DIR}/.venv/bin/python"
-        [[ -x "$py" ]] || py="python3"
+        local py
+        py=$("$SCRIPT_DIR/python-env.sh" ocr)
         log_info "Running OCR detector: $py scripts/detect-fortnite.py \"$video\""
         local fnt_args=("$video" --output "${OUTPUT_DIR}/highlights.json" --fps 0.1)
         [[ -n "$PLAYER" ]] && fnt_args+=(--player "$PLAYER")
+        [[ -z "$PLAYER" && -n "${PLAYER_CHARACTER_NAME:-}" ]] &&
+            fnt_args+=(--player "$PLAYER_CHARACTER_NAME")
         if ! "$py" "${PROJECT_DIR}/scripts/detect-fortnite.py" "${fnt_args[@]}"; then
             log_error "Fortnite OCR detection failed"
             return 1
@@ -232,7 +263,7 @@ detect_highlights() {
         local title="${game_name^} ${type} #${clip_num}"
         
         # Output JSONL line
-        echo "{\"input\": \"$video\", \"start\": \"$start_ts\", \"duration\": ${duration%.*}, \"title\": \"$title\", \"tags\": \"$game_name,shorts,gaming,$type\", \"confidence\": ${confidence:-0.5}}"
+        echo "{\"input\": \"$video\", \"start\": \"$start_ts\", \"duration\": ${duration%.*}, \"title\": \"$title\", \"tags\": \"$game_name,shorts,gaming,$type\", \"event\": \"$type\", \"confidence\": ${confidence:-0.5}}"
         
     done > "$manifest"
     
@@ -300,6 +331,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     TAGS=$(echo "$line" | jq -r '.tags // ""')
     FOCUS=$(echo "$line" | jq -r '.focus // "centre"')
     CONFIDENCE=$(echo "$line" | jq -r '.confidence // 0.5')
+    EVENT=$(echo "$line" | jq -r '.event // ""')
+    SOURCE_START=$(timestamp_to_seconds "$START")
+    SOURCE_END=$(echo "$SOURCE_START + $DURATION" | bc)
     
     # Generate output filename
     SAFE_TITLE=$(echo "$TITLE" | tr -cs '[:alnum:]' '_' | head -c 50)
@@ -345,6 +379,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 --game "${GAME:-gaming}" \
                 --category "$TITLE" \
                 --confidence "$CONFIDENCE" \
+                --source-start "$SOURCE_START" \
+                --source-end "$SOURCE_END" \
+                --event "$EVENT" \
                 --model "${GAME:+$("$SCRIPT_DIR/model-registry.sh" resolve "$GAME")}" >/dev/null
         fi
     done

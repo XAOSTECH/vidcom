@@ -354,6 +354,51 @@ This weight detects Fortnite players and heads. It is not an elimination classif
 VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter
 evidence and banner evidence before appearing in the review queue.
 
+### Local Fortnite event training
+
+Hugging Face access is optional. VIDCOM can build a Fortnite-specific YOLO model entirely from local VODs and reviewed clips.
+
+Set the local player name once:
+
+```dotenv
+PLAYER_CHARACTER_NAME=YourFortniteName
+FORTNITE_BANNER_REGION=0.25,0.40,0.50,0.22
+```
+
+Run OCR detection and encode candidates without uploading:
+
+```bash
+./scripts/process-batch.sh /workspaces/CST/vidcom/output/source/FortniteVOD_testfile_1800megabytes.mp4 \
+  --auto --game fortnite --format both --require-confirmation
+```
+
+Confirm or reject the queued clips:
+
+```bash
+./scripts/review-clips.sh list pending
+./scripts/review-clips.sh confirm 42 "The banner and knock-down sound match"
+./scripts/review-clips.sh reject 43 "False-positive banner"
+```
+
+Export confirmed frames as weakly labelled YOLO examples and rejected frames as negatives:
+
+```bash
+./scripts/prepare-fortnite-dataset.py --status all --fps 2 --padding 2
+./scripts/prepare-fortnite-dataset.py --status all --dry-run
+```
+
+The exported visual classes are `knockdown`, `headshot` and `elimination`. Confirmed frames use the configured banner ROI by default. Rejected frames provide empty-label negatives. The exporter also writes 16 kHz mono WAV files for later audio confirmation.
+
+Train from the container-managed Ultralytics environment:
+
+```bash
+./scripts/train-fortnite-events.sh \
+  --data datasets/fortnite-events/data.yaml \
+  --epochs 100 --batch 16 --imgsz 640 --device 0
+```
+
+The script writes `models/fortnite-events.onnx`, records `fortnite-events` in the model registry and makes it the local default for Fortnite. Training can be resumed with `--resume`. Hugging Face publishing remains optional.
+
 ### Clip formats and confirmation
 
 Generate vertical, horizontal or both formats:

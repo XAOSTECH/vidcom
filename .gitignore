@@ -75,6 +75,8 @@ models/game_signatures.db
 # -----------------------------------------------------------------------------
 output/
 dashboard/
+datasets/
+*.wav
 *.mp4
 *.mkv
 *.webm

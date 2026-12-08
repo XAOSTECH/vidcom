@@ -96,7 +96,15 @@ install_ocr_stack() {
         log_info "tesseract already installed: $(tesseract --version 2>&1 | head -1)"
     fi
 
-    # Python venv for model training / ONNX conversion (PEP-668 safe)
+    local CONTAINER_PY="/opt/venvs/ultralytics/bin/python"
+    if [[ -x "$CONTAINER_PY" ]] &&
+       "$CONTAINER_PY" -c 'import numpy, PIL' >/dev/null 2>&1; then
+        log_info "Using container Ultralytics environment: $CONTAINER_PY"
+        log_info "OCR stack ready"
+        return 0
+    fi
+
+    # Project venv fallback for environments where /opt is unavailable.
     local VENV_DIR="${PROJECT_DIR}/.venv"
     if [[ ! -x "$VENV_DIR/bin/python" ]] ||
        ! "$VENV_DIR/bin/python" -c 'import sys; assert sys.prefix != sys.base_prefix' >/dev/null 2>&1 ||
@@ -118,6 +126,15 @@ install_ocr_stack() {
 #------------------------------------------------------------------------------
 install_training_stack() {
     log_info "Installing training/export stack..."
+
+    local CONTAINER_PY="/opt/venvs/ultralytics/bin/python"
+    if [[ -x "$CONTAINER_PY" ]] &&
+       "$CONTAINER_PY" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+        log_info "Using container Ultralytics environment: $CONTAINER_PY"
+        "$CONTAINER_PY" -c 'import ultralytics, torch; print(f"Ultralytics {ultralytics.__version__}")'
+        log_info "Training/export stack ready"
+        return 0
+    fi
 
     local VENV_DIR="${PROJECT_DIR}/.venv"
     if [[ ! -x "$VENV_DIR/bin/python" ]]; then
@@ -312,9 +329,12 @@ verify_installation() {
     fi
 
     # Check training/export stack
-    if [[ -x "$PROJECT_DIR/.venv/bin/python" ]] &&
-       "$PROJECT_DIR/.venv/bin/python" -c 'import ultralytics, huggingface_hub' >/dev/null 2>&1; then
-        log_info "✓ Training/export stack: Ultralytics + Hugging Face Hub"
+    if [[ -x "/opt/venvs/ultralytics/bin/python" ]] &&
+       "/opt/venvs/ultralytics/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+        log_info "✓ Training/export stack: container Ultralytics"
+    elif [[ -x "$PROJECT_DIR/.venv/bin/python" ]] &&
+         "$PROJECT_DIR/.venv/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+        log_info "✓ Training/export stack: project Ultralytics"
     else
         log_warn "⚠ Training/export stack not installed"
     fi

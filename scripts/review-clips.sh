@@ -14,7 +14,7 @@ Usage: review-clips.sh <command> [options]
 
 Commands:
   init
-  add --source FILE --clip FILE --game NAME --category NAME --confidence N [--model PATH]
+  add --source FILE --clip FILE --game NAME --category NAME --confidence N [--model PATH] [--source-start SECONDS] [--source-end SECONDS] [--event NAME]
   list [pending|confirmed|rejected]
   confirm <id> [notes]
   reject <id> [notes]
@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS clips (
     category TEXT NOT NULL,
     confidence REAL NOT NULL,
     model_path TEXT NOT NULL DEFAULT '',
+    source_start REAL,
+    source_end REAL,
+    event_type TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK(status IN ('pending','confirmed','rejected')),
     notes TEXT NOT NULL DEFAULT '',
@@ -47,6 +50,22 @@ SQL
 }
 
 init_db
+
+migrate_db() {
+    local column
+    for column in \
+        "source_start REAL" \
+        "source_end REAL" \
+        "event_type TEXT NOT NULL DEFAULT ''"
+    do
+        local name="${column%% *}"
+        if ! sqlite3 "$DB" "PRAGMA table_info(clips);" | awk -F'|' -v name="$name" '$2 == name { found=1 } END { exit !found }'; then
+            sqlite3 "$DB" "ALTER TABLE clips ADD COLUMN $column;"
+        fi
+    done
+}
+
+migrate_db
 
 sql_quote() {
     printf "'%s'" "${1//\'/\'\'}"
@@ -66,6 +85,9 @@ case "$COMMAND" in
         CATEGORY=""
         CONFIDENCE=""
         MODEL=""
+        SOURCE_START=""
+        SOURCE_END=""
+        EVENT_TYPE=""
         while [[ $# -gt 0 ]]; do
             case "$1" in
                 --source) SOURCE="$2"; shift 2 ;;
@@ -74,6 +96,9 @@ case "$COMMAND" in
                 --category) CATEGORY="$2"; shift 2 ;;
                 --confidence) CONFIDENCE="$2"; shift 2 ;;
                 --model) MODEL="$2"; shift 2 ;;
+                --source-start) SOURCE_START="$2"; shift 2 ;;
+                --source-end) SOURCE_END="$2"; shift 2 ;;
+                --event) EVENT_TYPE="$2"; shift 2 ;;
                 *) echo "Unknown option: $1" >&2; exit 1 ;;
             esac
         done
@@ -86,15 +111,18 @@ case "$COMMAND" in
         GAME_SQL=$(sql_quote "$GAME")
         CATEGORY_SQL=$(sql_quote "$CATEGORY")
         MODEL_SQL=$(sql_quote "$MODEL")
-        sqlite3 "$DB" "INSERT INTO clips(source_file,clip_file,game,category,confidence,model_path) VALUES ($SOURCE_SQL,$CLIP_SQL,$GAME_SQL,$CATEGORY_SQL,$CONFIDENCE,$MODEL_SQL);"
+        EVENT_TYPE_SQL=$(sql_quote "$EVENT_TYPE")
+        SOURCE_START_SQL="${SOURCE_START:-NULL}"
+        SOURCE_END_SQL="${SOURCE_END:-NULL}"
+        sqlite3 "$DB" "INSERT INTO clips(source_file,clip_file,game,category,confidence,model_path,source_start,source_end,event_type) VALUES ($SOURCE_SQL,$CLIP_SQL,$GAME_SQL,$CATEGORY_SQL,$CONFIDENCE,$MODEL_SQL,$SOURCE_START_SQL,$SOURCE_END_SQL,$EVENT_TYPE_SQL);"
         sqlite3 "$DB" "SELECT id FROM clips ORDER BY id DESC LIMIT 1;"
         ;;
     list)
         STATUS="${1:-all}"
         if [[ "$STATUS" == "all" ]]; then
-            sqlite3 -header -column "$DB" "SELECT id,game,category,confidence,status,clip_file,notes FROM clips ORDER BY id;"
+            sqlite3 -header -column "$DB" "SELECT id,game,category,event_type,source_start,source_end,confidence,status,clip_file,notes FROM clips ORDER BY id;"
         else
-            sqlite3 -header -column "$DB" "SELECT id,game,category,confidence,status,clip_file,notes FROM clips WHERE status='$STATUS' ORDER BY id;"
+            sqlite3 -header -column "$DB" "SELECT id,game,category,event_type,source_start,source_end,confidence,status,clip_file,notes FROM clips WHERE status='$STATUS' ORDER BY id;"
         fi
         ;;
     confirm|reject)
@@ -114,8 +142,8 @@ case "$COMMAND" in
         local_json="$DATASET/review-${STATUS}.jsonl"
         WHERE=""
         [[ "$STATUS" == "all" ]] || WHERE="WHERE status='$STATUS'"
-        sqlite3 -separator '|' "$DB" "SELECT id,source_file,clip_file,game,category,confidence,model_path,status,notes FROM clips $WHERE ORDER BY id;" |
-        while IFS='|' read -r id source clip game category confidence model status notes; do
+        sqlite3 -separator '|' "$DB" "SELECT id,source_file,clip_file,game,category,confidence,model_path,COALESCE(source_start,''),COALESCE(source_end,''),event_type,status,notes FROM clips $WHERE ORDER BY id;" |
+        while IFS='|' read -r id source clip game category confidence model source_start source_end event status notes; do
             jq -nc \
                 --argjson id "$id" \
                 --arg source "$source" \
@@ -124,9 +152,12 @@ case "$COMMAND" in
                 --arg category "$category" \
                 --argjson confidence "$confidence" \
                 --arg model "$model" \
+                --arg source_start "$source_start" \
+                --arg source_end "$source_end" \
+                --arg event "$event" \
                 --arg status "$status" \
                 --arg notes "$notes" \
-                '{id:$id,source_file:$source,clip_file:$clip,game:$game,category:$category,confidence:$confidence,model_path:$model,status:$status,notes:$notes}'
+                '{id:$id,source_file:$source,clip_file:$clip,game:$game,category:$category,confidence:$confidence,model_path:$model,source_start:(if $source_start == "" then null else ($source_start|tonumber) end),source_end:(if $source_end == "" then null else ($source_end|tonumber) end),event_type:$event,status:$status,notes:$notes}'
         done > "$local_json"
         echo "$local_json"
         ;;

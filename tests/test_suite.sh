@@ -32,8 +32,13 @@ done
     run_check "no stale vidcom workspace paths" bash -c '! grep -R -n --include="*.sh" --include="*.py" "/workspaces/vidcom" "$1/scripts" >/dev/null' _ "$PROJECT_DIR"
     run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
     run_check "build-deps uses resumable training downloads" bash -c 'grep -q -- "--resume-retries 100" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
-    run_check "Fortnite detector argument parser is reachable" bash -c '"$1/.venv/bin/python" "$1/scripts/detect-fortnite.py" --help >/dev/null' _ "$PROJECT_DIR"
-    run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$PROJECT_DIR/.venv/bin/python" "$PROJECT_DIR/scripts/detect-fortnite.py"
+    OCR_PY=$("$PROJECT_DIR/scripts/python-env.sh" ocr)
+    ULTRALYTICS_PY=$("$PROJECT_DIR/scripts/python-env.sh" ultralytics)
+    run_check "Python environment resolver finds OCR dependencies" test -n "$OCR_PY"
+    run_check "Python environment resolver finds Ultralytics" test -n "$ULTRALYTICS_PY"
+    run_check "Fortnite detector argument parser is reachable" bash -c '"$1" "$2" --help >/dev/null' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
+    run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
+    run_check "Fortnite dataset exporter exposes dry-run mode" bash -c '"$1" "$2" --help 2>&1 | grep -q -- "--dry-run"' _ "$OCR_PY" "$PROJECT_DIR/scripts/prepare-fortnite-dataset.py"
     run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"
     run_check "community weight downloader exposes search command" bash -c '"$1" --help 2>&1 | grep -q "search"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
     run_check "community weight downloader exposes browser login bootstrap" bash -c '"$1" --help 2>&1 | grep -q -- "--login-browser"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
@@ -94,10 +99,14 @@ CLIP_ID=$("$PROJECT_DIR/scripts/review-clips.sh" add \
     --clip "$TMP_DIR/clip.mp4" \
     --game fortnite \
     --category "Fortnite KILL" \
-    --confidence 0.91)
+    --confidence 0.91 \
+    --source-start 125.5 \
+    --source-end 130.5 \
+    --event KNOCKDOWN)
 run_check "review clip is added" test "$CLIP_ID" -ge 1
 run_check "review clip can be confirmed" "$PROJECT_DIR/scripts/review-clips.sh" confirm "$CLIP_ID" "correct highlight"
 run_check "confirmed review exports JSONL" bash -c '"$1" export confirmed | grep -q review-confirmed.jsonl' _ "$PROJECT_DIR/scripts/review-clips.sh"
+run_check "Fortnite dataset dry run accepts review database" bash -c '"$1" "$2" --db "$3" --status confirmed --dry-run >/dev/null' _ "$OCR_PY" "$PROJECT_DIR/scripts/prepare-fortnite-dataset.py" "$VIDCOM_REVIEW_DB"
 
 if [[ -f "$PROJECT_DIR/build/vidcom" ]]; then
     run_check "C binary responds to help" "$PROJECT_DIR/build/vidcom" help

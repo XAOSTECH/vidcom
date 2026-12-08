@@ -72,6 +72,9 @@ install: $(BUILD_DIR)/$(BIN)
 	install -m 755 scripts/yt-upload.sh $(BINDIR)/vidcom-upload
 	install -m 755 scripts/encode-short.sh $(BINDIR)/vidcom-encode
 	install -m 755 scripts/process-batch.sh $(BINDIR)/vidcom-batch
+	install -m 755 scripts/python-env.sh $(BINDIR)/vidcom-python-env
+	install -m 755 scripts/prepare-fortnite-dataset.py $(BINDIR)/vidcom-prepare-fortnite
+	install -m 755 scripts/train-fortnite-events.sh $(BINDIR)/vidcom-train-fortnite
 
 uninstall:
 	rm -f $(BINDIR)/$(BIN)
@@ -79,6 +82,9 @@ uninstall:
 	rm -f $(BINDIR)/vidcom-upload
 	rm -f $(BINDIR)/vidcom-encode
 	rm -f $(BINDIR)/vidcom-batch
+	rm -f $(BINDIR)/vidcom-python-env
+	rm -f $(BINDIR)/vidcom-prepare-fortnite
+	rm -f $(BINDIR)/vidcom-train-fortnite
 
 # Run tests
 test: $(BUILD_DIR)/$(BIN)

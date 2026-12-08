@@ -1,5 +1,13 @@
 {
   "default": "yolo26n",
+  "game_defaults": {
+    "fortnite": "yolo26n",
+    "valorant": "yolo26n",
+    "csgo2": "yolo26n",
+    "overwatch": "yolo26n",
+    "apex": "yolo26n",
+    "rpg": "yolo26n"
+  },
   "models": {
     "yolo26n": {
       "kind": "onnx",
@@ -21,7 +29,7 @@
     },
     "community-fortnite-yolo11m": {
       "kind": "community-onnx",
-      "path": "models/community-fortnite-yolo11m.onnx",
+      "path": "models/community/fortnite-yolo11m.onnx",
       "base": "fortnite-yolo11m",
       "source": "https://huggingface.co/jparedesDS/fortnite-yolo11m",
       "licence": "Hugging Face gated model agreement",

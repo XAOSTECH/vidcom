@@ -44,10 +44,16 @@ IMG_SIZE=640
 DEVICE=0
 RESUME=0
 EXPORT_ONLY=0
-BASE_MODEL="yolo26n.pt"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUTPUT_DIR="${PROJECT_DIR}/models/training"
 FINAL_MODEL="${PROJECT_DIR}/models/highlight_yolo26n.onnx"
+if [[ -f /opt/models/yolo26n.pt ]]; then
+    BASE_MODEL="/opt/models/yolo26n.pt"
+else
+    BASE_MODEL="yolo26n.pt"
+fi
+PYTHON_BIN=""
+YOLO_BIN=""
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -131,21 +137,19 @@ check_python() {
 # Install/update ultralytics
 setup_ultralytics() {
     log_info "Setting up Ultralytics..."
-    
-    # Create virtual environment if needed
-    if [[ ! -d "${PROJECT_DIR}/.venv" ]]; then
-        log_info "Creating Python virtual environment..."
-        python3 -m venv "${PROJECT_DIR}/.venv"
+
+    PYTHON_BIN=$("${PROJECT_DIR}/scripts/python-env.sh" ultralytics)
+    if [[ -x "/opt/venvs/ultralytics/bin/yolo" ]]; then
+        YOLO_BIN="/opt/venvs/ultralytics/bin/yolo"
+    elif [[ -x "$(dirname "$PYTHON_BIN")/yolo" ]]; then
+        YOLO_BIN="$(dirname "$PYTHON_BIN")/yolo"
+    else
+        YOLO_BIN="yolo"
     fi
-    
-    # Activate venv
-    source "${PROJECT_DIR}/.venv/bin/activate"
-    
-    # Install/upgrade ultralytics
-    pip install -q --upgrade pip
-    pip install -q ultralytics>=8.3.0 onnx onnxruntime-gpu
-    
-    log_info "Ultralytics installed: $(yolo version 2>/dev/null || echo 'checking...')"
+    export ULTRALYTICS_HOME="${ULTRALYTICS_HOME:-/opt/ultralytics}"
+
+    log_info "Ultralytics environment: $PYTHON_BIN"
+    log_info "Ultralytics: $("$PYTHON_BIN" -c 'import ultralytics; print(ultralytics.__version__)')"
 }
 
 # Train the model
@@ -161,30 +165,32 @@ train_model() {
     mkdir -p "$OUTPUT_DIR"
     
     # Build training command
-    TRAIN_CMD="yolo detect train"
-    TRAIN_CMD+=" model=$BASE_MODEL"
-    TRAIN_CMD+=" data=$DATA_YAML"
-    TRAIN_CMD+=" epochs=$EPOCHS"
-    TRAIN_CMD+=" imgsz=$IMG_SIZE"
-    TRAIN_CMD+=" batch=$BATCH_SIZE"
-    TRAIN_CMD+=" device=$DEVICE"
-    TRAIN_CMD+=" project=$OUTPUT_DIR"
-    TRAIN_CMD+=" name=highlight_detector"
-    TRAIN_CMD+=" exist_ok=True"
-    TRAIN_CMD+=" patience=20"
-    TRAIN_CMD+=" save_period=10"
-    TRAIN_CMD+=" cache=ram"
-    TRAIN_CMD+=" workers=4"
-    TRAIN_CMD+=" verbose=True"
-    
+    TRAIN_ARGS=(
+        "detect" "train"
+        "model=$BASE_MODEL"
+        "data=$DATA_YAML"
+        "epochs=$EPOCHS"
+        "imgsz=$IMG_SIZE"
+        "batch=$BATCH_SIZE"
+        "device=$DEVICE"
+        "project=$OUTPUT_DIR"
+        "name=highlight_detector"
+        "exist_ok=True"
+        "patience=20"
+        "save_period=10"
+        "cache=ram"
+        "workers=4"
+        "verbose=True"
+    )
+
     if [[ $RESUME -eq 1 ]]; then
-        TRAIN_CMD+=" resume=True"
+        TRAIN_ARGS+=("resume=True")
     fi
     
-    log_info "Running: $TRAIN_CMD"
+    log_info "Running: $YOLO_BIN ${TRAIN_ARGS[*]}"
     echo
     
-    eval "$TRAIN_CMD"
+    "$YOLO_BIN" "${TRAIN_ARGS[@]}"
     
     log_info "Training complete!"
 }
@@ -209,17 +215,19 @@ export_model() {
     log_info "Exporting: $BEST_PT"
     
     # Export to ONNX with optimisations
-    EXPORT_CMD="yolo export"
-    EXPORT_CMD+=" model=$BEST_PT"
-    EXPORT_CMD+=" format=onnx"
-    EXPORT_CMD+=" imgsz=$IMG_SIZE"
-    EXPORT_CMD+=" simplify=True"
-    EXPORT_CMD+=" opset=17"
-    EXPORT_CMD+=" dynamic=False"
-    EXPORT_CMD+=" half=False"  # Keep FP32 for wider compatibility
+    EXPORT_ARGS=(
+        "export"
+        "model=$BEST_PT"
+        "format=onnx"
+        "imgsz=$IMG_SIZE"
+        "simplify=True"
+        "opset=17"
+        "dynamic=False"
+        "half=False"
+    )
     
-    log_info "Running: $EXPORT_CMD"
-    eval "$EXPORT_CMD"
+    log_info "Running: $YOLO_BIN ${EXPORT_ARGS[*]}"
+    "$YOLO_BIN" "${EXPORT_ARGS[@]}"
     
     # Find and copy ONNX file
     EXPORTED_ONNX="${BEST_PT%.pt}.onnx"
@@ -240,7 +248,7 @@ export_model() {
 validate_model() {
     log_info "Validating ONNX model..."
     
-    python3 << EOF
+    "$PYTHON_BIN" << EOF
 import onnxruntime as ort
 import numpy as np
 
