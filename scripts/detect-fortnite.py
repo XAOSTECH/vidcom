@@ -159,6 +159,10 @@ def main():
         help="Resume from last saved progress if available")
     ap.add_argument("--progress-every", type=int, default=500,
         help="Print progress every N sampled frames")
+    ap.add_argument("--stable-samples", type=int, default=2,
+        help="Require this many stable increments before a candidate is emitted")
+    ap.add_argument("--validate-window", type=float, default=12.0,
+        help="Seconds around a candidate to OCR the elimination banner")
     args = ap.parse_args()
 
     progress_file = args.output + '.progress'
@@ -200,6 +204,42 @@ def main():
         out = proc.stdout.decode("utf-8", "ignore").strip()
         return int(out) if out.isdigit() else None
 
+    def banner_has_elimination(video, timestamp, region):
+        fx, fy, fw, fh = (float(v) for v in region.split(","))
+        cx, cy = int(fx * vw) & ~1, int(fy * vh) & ~1
+        cw, ch = int(fw * vw) & ~1, int(fh * vh) & ~1
+        start = max(0.0, timestamp - args.validate_window)
+        duration = args.validate_window * 2
+        cmd = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{start:.3f}", "-t", f"{duration:.3f}",
+        ]
+        if not args.no_gpu:
+            cmd += ["-hwaccel", "cuda"]
+        cmd += [
+            "-i", video,
+            "-vf", f"fps=2,crop={cw}:{ch}:{cx}:{cy},format=gray",
+            "-f", "rawvideo", "-pix_fmt", "gray", "-",
+        ]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+        frame_bytes = cw * ch
+        matches = 0
+        while True:
+            raw = proc.stdout.read(frame_bytes)
+            if len(raw) < frame_bytes:
+                break
+            gray = np.frombuffer(raw, dtype=np.uint8).reshape(ch, cw)
+            if int(np.count_nonzero(gray >= args.bright_thresh)) < args.bright_min:
+                continue
+            text = ocr_image(gray, args.psm)
+            if match_keywords(text):
+                matches += 1
+                if matches >= 2:
+                    proc.terminate()
+                    break
+        proc.wait()
+        return matches >= 2
+
     vw, vh = probe_dimensions(args.video)
     if kill_crop is not None:
         base_w, base_h = 1280, 720
@@ -231,6 +271,9 @@ def main():
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
 
     events = []           # list of (timestamp, keyword) raw hits
+    pending = None
+    stable_samples = 0
+    last_timestamp = None
     frame_idx = 0
     ocr_calls = 0
     prev_killcount = None
@@ -258,9 +301,32 @@ def main():
             except Exception:
                 killcount = None
 
-        # Only count highlight if kill counter increments
-        if killcount is not None and prev_killcount is not None and killcount > prev_killcount:
-            events.append((ts, f"KILLCOUNT_{killcount}"))
+        if killcount is not None and prev_killcount is not None and 0 < killcount <= 99:
+            if killcount > prev_killcount:
+                if pending == killcount:
+                    stable_samples += 1
+                else:
+                    pending = killcount
+                    stable_samples = 1
+                last_timestamp = ts
+
+                if stable_samples >= args.stable_samples:
+                    # Banner evidence rejects repeated/compression OCR false positives.
+                    if banner_has_elimination(args.video, ts, args.region):
+                        events.append((ts, f"KILLCOUNT_{killcount}"))
+                    pending = None
+                    stable_samples = 0
+            elif pending is not None and killcount == pending:
+                stable_samples += 1
+                last_timestamp = ts
+                if stable_samples >= args.stable_samples:
+                    if banner_has_elimination(args.video, ts, args.region):
+                        events.append((ts, f"KILLCOUNT_{killcount}"))
+                    pending = None
+                    stable_samples = 0
+            elif killcount <= prev_killcount:
+                pending = None
+                stable_samples = 0
         prev_killcount = killcount if killcount is not None else prev_killcount
 
         # Save progress every 500 frames

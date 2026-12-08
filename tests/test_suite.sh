@@ -33,6 +33,9 @@ done
     run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
     run_check "Fortnite detector argument parser is reachable" bash -c '"$1/.venv/bin/python" "$1/scripts/detect-fortnite.py" --help >/dev/null' _ "$PROJECT_DIR"
     run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$PROJECT_DIR/.venv/bin/python" "$PROJECT_DIR/scripts/detect-fortnite.py"
+    run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"
+    printf 'not-json\n' > "$TMP_DIR/invalid.jsonl"
+    run_check "manifest parser rejects invalid JSON" bash -c '! "$1" "$2" --dry-run --output "$3" >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/process-batch.sh" "$TMP_DIR/invalid.jsonl" "$TMP_DIR/output"
 
 run_check "encoder exposes format options" bash -c 'grep -q -- "--format" "$1"' _ "$PROJECT_DIR/scripts/encode-short.sh"
 run_check "fetch refuses implicit yt-dlp" bash -c '! "$1" download test-id >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/yt-fetch.sh"

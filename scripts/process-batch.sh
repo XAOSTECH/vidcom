@@ -232,7 +232,7 @@ detect_highlights() {
         local title="${game_name^} ${type} #${clip_num}"
         
         # Output JSONL line
-        echo "{\"input\": \"$video\", \"start\": \"$start_ts\", \"duration\": ${duration%.*}, \"title\": \"$title\", \"tags\": \"$game_name,shorts,gaming,$type\"}"
+        echo "{\"input\": \"$video\", \"start\": \"$start_ts\", \"duration\": ${duration%.*}, \"title\": \"$title\", \"tags\": \"$game_name,shorts,gaming,$type\", \"confidence\": ${confidence:-0.5}}"
         
     done > "$manifest"
     
@@ -285,6 +285,12 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     
     PROCESSED=$((PROCESSED + 1))
     
+    if ! echo "$line" | jq -e 'type == "object" and (.input|type=="string") and (.start|type=="string") and (.duration|type=="number")' >/dev/null 2>&1; then
+        log_error "  Invalid manifest JSON line: $line"
+        FAILED=$((FAILED + 1))
+        continue
+    fi
+
     # Parse JSON
     INPUT=$(echo "$line" | jq -r '.input')
     START=$(echo "$line" | jq -r '.start')
