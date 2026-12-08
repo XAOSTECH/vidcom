@@ -37,6 +37,8 @@ GAME=""
 CONFIDENCE=0.5
 MAX_CLIPS=10
 PLAYER=""
+FORMAT="vertical"
+OAUTH_PROFILE="default"
 
 #------------------------------------------------------------------------------
 # Parse arguments
@@ -59,6 +61,8 @@ usage() {
     echo "  --dry-run        Show what would be done without executing"
     echo "  --category ID    YouTube category (default: 20=Gaming)"
     echo "  --privacy P      Privacy setting (default: unlisted)"
+    echo "  --format F       vertical, horizontal, or both (default: vertical)"
+    echo "  --oauth-profile NAME  Named YouTube OAuth profile (default: default)"
     echo "  --help           Show this help"
     echo ""
     echo "Manifest format (JSON Lines):"
@@ -117,6 +121,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --privacy)
             PRIVACY="$2"
+            shift 2
+            ;;
+        --format)
+            FORMAT="$2"
+            shift 2
+            ;;
+        --oauth-profile)
+            OAUTH_PROFILE="$2"
             shift 2
             ;;
         --help|-h)
@@ -299,7 +311,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     fi
     
     # Encode
-    if ! "$SCRIPT_DIR/encode-short.sh" "$INPUT" "$OUTPUT_FILE" "$START" "$DURATION" --focus "$FOCUS"; then
+    if ! "$SCRIPT_DIR/encode-short.sh" "$INPUT" "$OUTPUT_FILE" "$START" "$DURATION" --focus "$FOCUS" --format "$FORMAT"; then
         log_error "  Encoding failed"
         FAILED=$((FAILED + 1))
         continue
@@ -308,14 +320,24 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     # Upload if requested
     if [[ "$UPLOAD" == "true" ]]; then
         log_info "  Uploading to YouTube..."
-        
-        if "$SCRIPT_DIR/yt-upload.sh" "$OUTPUT_FILE" "$TITLE" "$DESCRIPTION" "$TAGS" "$CATEGORY_ID" "$PRIVACY"; then
-            UPLOADED=$((UPLOADED + 1))
-            log_info "  Upload successful"
-        else
-            log_error "  Upload failed"
-            # Don't count as failed encoding
+
+        UPLOAD_FILES=("$OUTPUT_FILE")
+        if [[ "$FORMAT" == "both" ]]; then
+            base="${OUTPUT_FILE%.mp4}"
+            UPLOAD_FILES=("${base}-vertical.mp4" "${base}-horizontal.mp4")
+        elif [[ "$FORMAT" == "horizontal" ]]; then
+            UPLOAD_FILES=("$OUTPUT_FILE")
         fi
+
+        for upload_file in "${UPLOAD_FILES[@]}"; do
+            [[ -f "$upload_file" ]] || continue
+            if "$SCRIPT_DIR/yt-upload.sh" --profile "$OAUTH_PROFILE" "$upload_file" "$TITLE" "$DESCRIPTION" "$TAGS" "$CATEGORY_ID" "$PRIVACY"; then
+                UPLOADED=$((UPLOADED + 1))
+                log_info "  Upload successful: $upload_file"
+            else
+                log_error "  Upload failed: $upload_file"
+            fi
+        done
         
         # Rate limit: wait between uploads
         if (( PROCESSED < TOTAL )); then
