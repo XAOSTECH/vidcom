@@ -2,7 +2,7 @@
 #
 # train-highlight-model.sh - Train YOLOv11 model for gaming highlight detection
 #
-# This script trains a YOLOv11n (nano) model on labelled gaming highlight data and exports it to ONNX format for use with vidcom.
+# This script trains a YOLO26n model on labelled gaming highlight data and exports it to ONNX format for use with VIDCOM.
 #
 # Prerequisites:
 #   - Python 3.10+ with pip
@@ -21,7 +21,7 @@
 #   --device <id>       GPU device (default: 0)
 #   --resume            Resume from last checkpoint
 #   --export-only       Skip training, just export existing model
-#   --model <path>      Base model or checkpoint (default: yolo11n.pt)
+#   --model <path>      Base model or checkpoint (default: yolo26n.pt)
 #
 
 set -e
@@ -44,10 +44,10 @@ IMG_SIZE=640
 DEVICE=0
 RESUME=0
 EXPORT_ONLY=0
-BASE_MODEL="yolo11n.pt"
+BASE_MODEL="yolo26n.pt"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUTPUT_DIR="${PROJECT_DIR}/models/training"
-FINAL_MODEL="${PROJECT_DIR}/models/highlight_yolov8n.onnx"
+FINAL_MODEL="${PROJECT_DIR}/models/highlight_yolo26n.onnx"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -150,7 +150,7 @@ setup_ultralytics() {
 
 # Train the model
 train_model() {
-    log_info "Starting YOLOv11 training..."
+    log_info "Starting YOLO26 training..."
     log_info "  Base model:  $BASE_MODEL"
     log_info "  Data:        $DATA_YAML"
     log_info "  Epochs:      $EPOCHS"

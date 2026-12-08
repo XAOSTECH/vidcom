@@ -1,0 +1,23 @@
+{
+  "default": "yolo26n",
+  "models": {
+    "yolo26n": {
+      "kind": "onnx",
+      "path": "models/yolo26n.onnx",
+      "base": "yolo26n",
+      "games": ["fortnite", "valorant", "csgo2", "overwatch", "apex", "rpg"]
+    },
+    "highlight-fortnite": {
+      "kind": "onnx",
+      "path": "models/highlight_fortnite.onnx",
+      "base": "yolo26n",
+      "games": ["fortnite"]
+    },
+    "highlight-valorant": {
+      "kind": "onnx",
+      "path": "models/highlight_valorant.onnx",
+      "base": "yolo26n",
+      "games": ["valorant"]
+    }
+  }
+}

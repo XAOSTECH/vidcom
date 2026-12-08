@@ -23,6 +23,9 @@ target_height = 224
 [encoding]
 shorts_width = 1080
 shorts_height = 1920
+format = vertical
+horizontal_width = 1920
+horizontal_height = 1080
 quality = 20
 preset = p4
 max_duration = 60
@@ -30,8 +33,10 @@ crop_focus = center
 audio_bitrate = 128
 
 [youtube]
-# OAuth credentials - get from Google Cloud Console
-# Store client_secrets.json in ~/.config/vidcom/ (NOT in repo)
+# API discovery key and OAuth profiles are intentionally separate.
+# Store discovery key in YOUTUBE_API_KEY or an externally managed key file.
+# Store OAuth desktop credentials under ~/.config/vidcom/profiles/<name>/client_secrets.json.
+oauth_profile = default
 default_category = 20
 default_privacy = unlisted
 notify_subscribers = false

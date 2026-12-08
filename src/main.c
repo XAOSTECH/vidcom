@@ -40,7 +40,7 @@ static struct {
     .use_gpu = 1,
     .device_id = 0,
     .model_path = "models/resnet50.onnx",
-    .highlight_model_path = "models/highlight_yolov8n.onnx",
+    .highlight_model_path = "models/highlight_yolo26n.onnx",
     .db_path = "models/game_signatures.db",
     .game = NULL,
     .confidence = 0.5f

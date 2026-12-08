@@ -43,6 +43,7 @@ Options:
   --display=DISPLAY   X11 display (default: \$DISPLAY or :0)
   --url=URL           URL to open (for oauth/launch)
   --headless          Run in headless mode
+  --profile=NAME      Use .browser-data-<name> instead of the default profile
   --force             Force launch by clearing stale locks (container-safe)
   --help              Show this help
 
@@ -611,6 +612,7 @@ DISPLAY_OPT=""
 URL_OPT=""
 HEADLESS="false"
 FORCE="false"
+PROFILE=""
 CMD="${1:-install}"
 
 shift || true
@@ -621,6 +623,7 @@ while [[ $# -gt 0 ]]; do
         --url=*) URL_OPT="${1#*=}" ;;
         --headless) HEADLESS="true" ;;
         --force|-f) FORCE="true" ;;
+        --profile=*) PROFILE="${1#*=}" ;;
         --help|-h) usage; exit 0 ;;
         *) URL_OPT="$1" ;;  # Assume it's a URL
     esac
@@ -628,6 +631,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$DISPLAY_OPT" ]] && export DISPLAY="$DISPLAY_OPT"
+
+if [[ -n "$PROFILE" ]]; then
+    if [[ ! "$PROFILE" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+        die "Browser profile names may contain only letters, numbers, underscores and hyphens"
+    fi
+    USER_DATA_DIR="$PROJECT_DIR/.browser-data-$PROFILE"
+fi
 
 # Dispatch command
 case "$CMD" in

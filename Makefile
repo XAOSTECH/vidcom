@@ -83,6 +83,8 @@ uninstall:
 # Run tests
 test: $(BUILD_DIR)/$(BIN)
 	@echo "Running tests..."
+	@chmod +x tests/test_suite.sh
+	@./tests/test_suite.sh
 	@./tests/test_classifier.sh
 	@./tests/test_upload.sh
 

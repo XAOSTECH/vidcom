@@ -39,6 +39,7 @@ MAX_CLIPS=10
 PLAYER=""
 FORMAT="vertical"
 OAUTH_PROFILE="default"
+REQUIRE_CONFIRMATION=false
 
 #------------------------------------------------------------------------------
 # Parse arguments
@@ -63,6 +64,7 @@ usage() {
     echo "  --privacy P      Privacy setting (default: unlisted)"
     echo "  --format F       vertical, horizontal, or both (default: vertical)"
     echo "  --oauth-profile NAME  Named YouTube OAuth profile (default: default)"
+    echo "  --require-confirmation  Add clips to review queue and do not upload unconfirmed clips"
     echo "  --help           Show this help"
     echo ""
     echo "Manifest format (JSON Lines):"
@@ -130,6 +132,10 @@ while [[ $# -gt 0 ]]; do
         --oauth-profile)
             OAUTH_PROFILE="$2"
             shift 2
+            ;;
+        --require-confirmation)
+            REQUIRE_CONFIRMATION=true
+            shift
             ;;
         --help|-h)
             usage
@@ -287,6 +293,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     DESCRIPTION=$(echo "$line" | jq -r '.description // ""')
     TAGS=$(echo "$line" | jq -r '.tags // ""')
     FOCUS=$(echo "$line" | jq -r '.focus // "centre"')
+    CONFIDENCE=$(echo "$line" | jq -r '.confidence // 0.5')
     
     # Generate output filename
     SAFE_TITLE=$(echo "$TITLE" | tr -cs '[:alnum:]' '_' | head -c 50)
@@ -316,6 +323,25 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         FAILED=$((FAILED + 1))
         continue
     fi
+
+    REVIEW_FILES=("$OUTPUT_FILE")
+    if [[ "$FORMAT" == "both" ]]; then
+        base="${OUTPUT_FILE%.mp4}"
+        REVIEW_FILES=("${base}-vertical.mp4" "${base}-horizontal.mp4")
+    fi
+
+    for review_file in "${REVIEW_FILES[@]}"; do
+        [[ -f "$review_file" ]] || continue
+        if [[ -x "$SCRIPT_DIR/review-clips.sh" ]]; then
+            "$SCRIPT_DIR/review-clips.sh" add \
+                --source "$INPUT" \
+                --clip "$review_file" \
+                --game "${GAME:-gaming}" \
+                --category "$TITLE" \
+                --confidence "$CONFIDENCE" \
+                --model "${GAME:+$("$SCRIPT_DIR/model-registry.sh" resolve "$GAME")}" >/dev/null
+        fi
+    done
     
     # Upload if requested
     if [[ "$UPLOAD" == "true" ]]; then
@@ -331,6 +357,14 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 
         for upload_file in "${UPLOAD_FILES[@]}"; do
             [[ -f "$upload_file" ]] || continue
+            if [[ "$REQUIRE_CONFIRMATION" == "true" ]]; then
+                CONFIRMED=$(sqlite3 "${VIDCOM_REVIEW_DB:-$PROJECT_DIR/models/reviews.db}" \
+                    "SELECT count(*) FROM clips WHERE clip_file='$upload_file' AND status='confirmed';" 2>/dev/null || echo 0)
+                if [[ "$CONFIRMED" == "0" ]]; then
+                    log_warn "  Upload blocked pending confirmation: $upload_file"
+                    continue
+                fi
+            fi
             if "$SCRIPT_DIR/yt-upload.sh" --profile "$OAUTH_PROFILE" "$upload_file" "$TITLE" "$DESCRIPTION" "$TAGS" "$CATEGORY_ID" "$PRIVACY"; then
                 UPLOADED=$((UPLOADED + 1))
                 log_info "  Upload successful: $upload_file"
