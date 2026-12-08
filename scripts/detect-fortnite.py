@@ -125,8 +125,8 @@ def match_keywords(text):
 def main():
     ap = argparse.ArgumentParser(description="Fortnite OCR elimination detector")
     ap.add_argument("video")
-    ap.add_argument("--fps", type=float, default=0.33,
-        help="Frames per second to sample (default 0.33, i.e., every 3 seconds)")
+    ap.add_argument("--fps", type=float, default=0.1,
+        help="Frames per second to sample (default 0.1, i.e., every 10 seconds)")
     ap.add_argument("--output", default="output/highlights.json",
         help="Path to highlights JSON")
     ap.add_argument("--dataset", default="dataset/fortnite",
@@ -157,6 +157,8 @@ def main():
         help="Crop region x,y,w,h as frame fractions")
     ap.add_argument("--continue", dest="resume", action="store_true",
         help="Resume from last saved progress if available")
+    ap.add_argument("--progress-every", type=int, default=500,
+        help="Print progress every N sampled frames")
     args = ap.parse_args()
 
     progress_file = args.output + '.progress'
@@ -184,27 +186,39 @@ def main():
 
     def ocr_killcounter(frame):
         nonlocal ocr_calls
+        if int(np.count_nonzero(frame >= args.bright_thresh)) < args.bright_min:
+            return None
         ocr_calls += 1
-        x, y, w, h = kill_crop
-        crop = frame[y:y+h, x:x+w]
-        pil = Image.fromarray(crop, mode="L").resize((40,40), Image.LANCZOS).filter(ImageFilter.SHARPEN)
+        pil = Image.fromarray(frame, mode="L").resize((80,80), Image.LANCZOS).filter(ImageFilter.SHARPEN)
         pil = ImageEnhance.Contrast(pil).enhance(2.0)
         buf = io.BytesIO()
         pil.save(buf, format="PNG")
         buf.seek(0)
         proc = subprocess.run([
             "tesseract", "stdin", "stdout", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789"
-        ], input=buf.read(), capture_output=True)
+        ], input=buf.read(), capture_output=True, timeout=5)
         out = proc.stdout.decode("utf-8", "ignore").strip()
         return int(out) if out.isdigit() else None
 
     vw, vh = probe_dimensions(args.video)
-    fx, fy, fw, fh = (float(v) for v in args.region.split(","))
-    # ffmpeg crop needs even dimensions.
-    cx, cy = int(fx * vw) & ~1, int(fy * vh) & ~1
-    cw, ch = int(fw * vw) & ~1, int(fh * vh) & ~1
-    crop = (cx, cy, cw, ch)
-    print(f"[fortnite] Video {vw}x{vh}, crop {cw}x{ch}+{cx}+{cy} @ {args.fps}fps")
+    if kill_crop is not None:
+        base_w, base_h = 1280, 720
+        kx, ky, kw, kh = kill_crop
+        kx = int(kx * vw / base_w) & ~1
+        ky = int(ky * vh / base_h) & ~1
+        kw = max(20, int(kw * vw / base_w) & ~1)
+        kh = max(20, int(kh * vh / base_h) & ~1)
+        kx = min(kx, max(0, vw - kw))
+        ky = min(ky, max(0, vh - kh))
+        crop = (kx, ky, kw, kh)
+    else:
+        fx, fy, fw, fh = (float(v) for v in args.region.split(","))
+        cx, cy = int(fx * vw) & ~1, int(fy * vh) & ~1
+        cw, ch = int(fw * vw) & ~1, int(fh * vh) & ~1
+        crop = (cx, cy, cw, ch)
+
+    print(f"[fortnite] Video {vw}x{vh}, killcounter/scan crop "
+          f"{crop[2]}x{crop[3]}+{crop[0]}+{crop[1]} @ {args.fps}fps")
     if args.player:
         print(f"[fortnite] Filtering to eliminations by player: {args.player}")
 
@@ -250,7 +264,7 @@ def main():
         prev_killcount = killcount if killcount is not None else prev_killcount
 
         # Save progress every 500 frames
-        if frame_idx % 500 == 0:
+        if frame_idx % args.progress_every == 0:
             with open(progress_file, 'w') as pf:
                 pf.write(str(frame_idx))
             elapsed = time.time() - t0
