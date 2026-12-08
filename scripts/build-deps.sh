@@ -21,7 +21,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 # Ensure standard CUDA path is included (especially when run with sudo)
-if [ -d "/usr/local/cuda/bin" ] && [[ ":$PATH:" != *":/usr/local/cuda/bin:"* ]]; then
+if [[ -d "/usr/local/cuda/bin" ]] && [[ ":$PATH:" != *":/usr/local/cuda/bin:"* ]]; then
+    export PATH="/usr/local/cuda/bin:$PATH"
+fi
+if [[ -x "/usr/local/cuda/bin/nvcc" ]] && [[ ":$PATH:" != *":/usr/local/cuda/bin:"* ]]; then
     export PATH="/usr/local/cuda/bin:$PATH"
 fi
 
@@ -75,7 +78,7 @@ install_ocr_stack() {
     log_info "Installing OCR + Python ML stack..."
 
     # Tesseract OCR engine (CLI used by the Fortnite elimination detector)
-    if ! command -v tesseract &>/dev/null; then
+    if ! command -v tesseract &>/dev/null || ! dpkg -s python3-venv >/dev/null 2>&1; then
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
             tesseract-ocr python3-venv python3-pip
@@ -84,14 +87,26 @@ install_ocr_stack() {
     fi
 
     # Python venv for model training / ONNX conversion (PEP-668 safe)
-    local VENV_DIR="${PROJECT_DIR:-/workspaces/vidcom}/.venv"
-    if [[ ! -d "$VENV_DIR" ]]; then
+    local VENV_DIR="${PROJECT_DIR}/.venv"
+    local VENV_OWNER
+    VENV_OWNER=$(stat -c '%U' "$PROJECT_DIR")
+    run_as_owner() {
+        if [[ $(id -u) -eq 0 && -n "$VENV_OWNER" ]] && id "$VENV_OWNER" >/dev/null 2>&1; then
+            sudo -u "$VENV_OWNER" -H "$@"
+        else
+            "$@"
+        fi
+    }
+    if [[ ! -x "$VENV_DIR/bin/python" ]] ||
+       ! "$VENV_DIR/bin/python" -c 'import sys; assert sys.prefix != sys.base_prefix' >/dev/null 2>&1 ||
+       ! "$VENV_DIR/bin/python" -c 'import numpy, onnx, onnxruntime, PIL' >/dev/null 2>&1; then
         log_info "Creating Python venv at $VENV_DIR"
-        python3 -m venv "$VENV_DIR"
+        rm -rf "$VENV_DIR"
+        run_as_owner python3 -m venv "$VENV_DIR"
     fi
     # shellcheck disable=SC1091
-    "$VENV_DIR/bin/pip" install --quiet --upgrade pip
-    "$VENV_DIR/bin/pip" install --quiet \
+    run_as_owner "$VENV_DIR/bin/pip" install --upgrade pip
+    run_as_owner "$VENV_DIR/bin/pip" install \
         numpy onnx onnxruntime pillow
 
     log_info "OCR stack installed (tesseract + venv at $VENV_DIR)"
@@ -113,19 +128,16 @@ install_tensorrt() {
     # TensorRT is available from cuda-keyring repos (already installed in container)
     sudo apt-get update
     
-    # Install lean runtime (smaller footprint, sufficient for inference)
-    # Full 'tensorrt' meta-package is ~2GB, lean is ~200MB
+    # CUDA 13.5 repositories expose TensorRT runtime package 11.
     sudo apt-get install -y --no-install-recommends \
-        libnvinfer-lean10 \
-        libnvinfer-vc-plugin10 \
-        libnvinfer-headers-dev \
-        || {
-            log_warn "Lean packages not found, trying full TensorRT..."
-            sudo apt-get install -y --no-install-recommends tensorrt
-        }
+        libnvinfer11 \
+        libnvinfer-lean11 \
+        libnvinfer-vc-plugin11 \
+        libnvinfer-dispatch11 \
+        libnvinfer-headers-dev
     
     # Lock versions to prevent accidental upgrades
-    sudo apt-mark hold libnvinfer10 libnvinfer-lean10 2>/dev/null || true
+    sudo apt-mark hold libnvinfer11 libnvinfer-lean11 libnvinfer-vc-plugin11 libnvinfer-dispatch11 2>/dev/null || true
     
     log_info "TensorRT installed successfully"
     dpkg-query -W 'libnvinfer*' 2>/dev/null | head -5 || true
@@ -140,6 +152,10 @@ install_onnxruntime() {
     # Check if already installed
     if [[ -f /usr/local/lib/libonnxruntime.so ]]; then
         log_info "ONNX Runtime already installed at /usr/local/lib/libonnxruntime.so"
+        if [[ -f /opt/onnxruntime/lib/libonnxruntime.so ]]; then
+            ln -sfn /opt/onnxruntime/lib/libonnxruntime.so /usr/local/lib/libonnxruntime.so.1
+            ldconfig
+        fi
         return 0
     fi
     
@@ -262,15 +278,15 @@ verify_installation() {
     fi
     
     # Check TensorRT
-    if dpkg -l | grep -q libnvinfer; then
-        local TRT_VER=$(dpkg-query -W -f='${Version}' libnvinfer-lean10 2>/dev/null || dpkg-query -W -f='${Version}' libnvinfer10 2>/dev/null || echo "unknown")
+    if dpkg -l | grep -qE 'libnvinfer(11|-lean11|-vc-plugin11|-dispatch11)' || dpkg -l | grep -q 'libnvinfer[[:digit:]]'; then
+        local TRT_VER=$(dpkg-query -W -f='${Version}' libnvinfer-lean11 2>/dev/null || dpkg-query -W -f='${Version}' libnvinfer11 2>/dev/null || echo "unknown")
         log_info "✓ TensorRT: $TRT_VER"
     else
         log_warn "⚠ TensorRT not installed (optional for CUDA EP)"
     fi
     
     # Check FFmpeg NVENC
-    if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q nvenc; then
+    if ffmpeg -hide_banner -encoders 2>/dev/null | grep -qE '(h264|hevc|av1)_nvenc'; then
         log_info "✓ FFmpeg NVENC: available"
     else
         log_warn "⚠ FFmpeg NVENC not available"

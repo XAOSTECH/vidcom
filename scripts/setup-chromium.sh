@@ -126,7 +126,7 @@ setup_chrome_preferences() {
     # Only create if doesn't exist (don't overwrite user customizations)
     if [[ ! -f "$prefs_file" ]]; then
         log "Initialising Chrome preferences for VIDCOM..."
-        cat > "$prefs_file" << 'PREFS_EOF'
+        cat > "$prefs_file" << PREFS_EOF
 {
   "credentials_enable_service": false,
   "credentials_enable_autosignin": false,
@@ -185,10 +185,10 @@ setup_chrome_preferences() {
     "anti_abuse_initialized": true
   },
   "savefile": {
-    "default_directory": "/workspaces/vidcom/output"
+    "default_directory": "${PROJECT_DIR}/output"
   },
   "download": {
-    "default_directory": "/workspaces/vidcom/output",
+    "default_directory": "${PROJECT_DIR}/output",
     "prompt_for_download": false
   },
   "browser": {

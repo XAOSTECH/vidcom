@@ -134,7 +134,8 @@ if __name__ == "__main__":
         print(f"Error: Unknown game '{game}'. Must be: valorant, csgo2, or overwatch")
         sys.exit(1)
     
-    models_dir = '/workspaces/vidcom/models'
+    project_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    models_dir = os.path.join(project_dir, 'models')
     npy_path = os.path.join(models_dir, f'{game}.npy')
     onnx_path = os.path.join(models_dir, f'crispy_{game}.onnx')
     

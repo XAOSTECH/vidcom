@@ -25,7 +25,7 @@ import sys
 import time
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 
 # Keywords that indicate a Fortnite elimination / knock event.
 KILL_KEYWORDS = [

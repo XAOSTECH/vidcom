@@ -13,7 +13,7 @@ Install:
   schedule-batch.sh install "<cron_expression>" -- "<process-batch arguments>"
 
 Example:
-  schedule-batch.sh install "0 3 * * *" -- /workspaces/CST/vidcom/output/source/vod.mp4 --auto --game fortnite --format both --require-confirmation
+  schedule-batch.sh install "0 3 * * *" -- <project>/output/source/vod.mp4 --auto --game fortnite --format both --require-confirmation
 
 The scheduled entry always requires explicit confirmation when --require-confirmation is present.
 EOF
