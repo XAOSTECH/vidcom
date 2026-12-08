@@ -123,48 +123,6 @@ def match_keywords(text):
 
 
 def main():
-    # Progress file for resuming
-    progress_file = args.output + '.progress'
-    start_frame = 0
-    if args.resume and os.path.exists(progress_file):
-        with open(progress_file) as pf:
-            try:
-                start_frame = int(pf.read().strip())
-            except Exception:
-                start_frame = 0
-    elif not args.resume and os.path.exists(progress_file):
-        # If not resuming, remove any old progress file
-        os.remove(progress_file)
-
-
-    # Load kill counter region from config
-    region_conf = os.path.join(os.path.dirname(__file__), '../config/killcounter_region.conf')
-    kill_crop = None
-    if os.path.exists(region_conf):
-        with open(region_conf) as f:
-            lines = f.readlines()
-        vals = {}
-        for line in lines:
-            if '=' in line:
-                k, v = line.strip().split('=')
-                vals[k.strip()] = int(v.strip())
-        kill_crop = (vals['CROP_X'], vals['CROP_Y'], vals['CROP_WIDTH'], vals['CROP_HEIGHT'])
-
-    def ocr_killcounter(frame):
-        # Crop and enhance kill counter region, then OCR
-        x, y, w, h = kill_crop
-        crop = frame[y:y+h, x:x+w]
-        pil = Image.fromarray(crop, mode="L").resize((40,40), Image.LANCZOS).filter(ImageFilter.SHARPEN)
-        pil = ImageEnhance.Contrast(pil).enhance(2.0)
-        buf = io.BytesIO()
-        pil.save(buf, format="PNG")
-        buf.seek(0)
-        proc = subprocess.run([
-            "tesseract", "stdin", "stdout", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789"
-        ], input=buf.read(), capture_output=True)
-        out = proc.stdout.decode("utf-8", "ignore").strip()
-        return int(out) if out.isdigit() else None
-
     ap = argparse.ArgumentParser(description="Fortnite OCR elimination detector")
     ap.add_argument("video")
     ap.add_argument("--fps", type=float, default=0.33,
@@ -200,6 +158,45 @@ def main():
     ap.add_argument("--continue", dest="resume", action="store_true",
         help="Resume from last saved progress if available")
     args = ap.parse_args()
+
+    progress_file = args.output + '.progress'
+    start_frame = 0
+    if args.resume and os.path.exists(progress_file):
+        with open(progress_file) as pf:
+            try:
+                start_frame = int(pf.read().strip())
+            except Exception:
+                start_frame = 0
+    elif not args.resume and os.path.exists(progress_file):
+        os.remove(progress_file)
+
+    region_conf = os.path.join(os.path.dirname(__file__), '../config/killcounter_region.conf')
+    kill_crop = None
+    if os.path.exists(region_conf):
+        with open(region_conf) as f:
+            lines = f.readlines()
+        vals = {}
+        for line in lines:
+            if '=' in line:
+                k, v = line.strip().split('=')
+                vals[k.strip()] = int(v.strip())
+        kill_crop = (vals['CROP_X'], vals['CROP_Y'], vals['CROP_WIDTH'], vals['CROP_HEIGHT'])
+
+    def ocr_killcounter(frame):
+        nonlocal ocr_calls
+        ocr_calls += 1
+        x, y, w, h = kill_crop
+        crop = frame[y:y+h, x:x+w]
+        pil = Image.fromarray(crop, mode="L").resize((40,40), Image.LANCZOS).filter(ImageFilter.SHARPEN)
+        pil = ImageEnhance.Contrast(pil).enhance(2.0)
+        buf = io.BytesIO()
+        pil.save(buf, format="PNG")
+        buf.seek(0)
+        proc = subprocess.run([
+            "tesseract", "stdin", "stdout", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789"
+        ], input=buf.read(), capture_output=True)
+        out = proc.stdout.decode("utf-8", "ignore").strip()
+        return int(out) if out.isdigit() else None
 
     vw, vh = probe_dimensions(args.video)
     fx, fy, fw, fh = (float(v) for v in args.region.split(","))
