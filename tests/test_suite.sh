@@ -34,8 +34,9 @@ done
     run_check "Fortnite detector argument parser is reachable" bash -c '"$1/.venv/bin/python" "$1/scripts/detect-fortnite.py" --help >/dev/null' _ "$PROJECT_DIR"
     run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$PROJECT_DIR/.venv/bin/python" "$PROJECT_DIR/scripts/detect-fortnite.py"
     run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"
-    run_check "community weight downloader exposes gated access request" bash -c '"$1" --help 2>&1 | grep -q -- "--request-access"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
+    run_check "community weight downloader exposes search command" bash -c '"$1" --help 2>&1 | grep -q "search"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
     run_check "community weight downloader exposes browser login bootstrap" bash -c '"$1" --help 2>&1 | grep -q -- "--login-browser"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
+    run_check "Hugging Face public search works" bash -c '"$1" search valorant --limit 1 | grep -q "/"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
     printf 'not-json\n' > "$TMP_DIR/invalid.jsonl"
     run_check "manifest parser rejects invalid JSON" bash -c '! "$1" "$2" --dry-run --output "$3" >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/process-batch.sh" "$TMP_DIR/invalid.jsonl" "$TMP_DIR/output"
 

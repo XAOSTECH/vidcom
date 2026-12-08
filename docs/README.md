@@ -294,8 +294,61 @@ VIDCOM then loads the live gate text in headless Chromium and requires an explic
 
 The browser flow cannot impersonate or bypass the repository owner's manual approval.
 
-For fine-grained tokens, scope repository read access to `jparedesDS/fortnite-yolo11m`
-and enable gated-repository access. Accept the model agreement using the same account.
+### Community model discovery
+
+Search public Hugging Face repositories without a token:
+
+```bash
+./scripts/download-community-model.sh search "yolo fortnite" --filter object-detection --limit 10
+./scripts/download-community-model.sh search valorant --limit 10
+./scripts/download-community-model.sh list keremberke --limit 20
+```
+
+Inspect repository metadata and files:
+
+```bash
+./scripts/download-community-model.sh info jparedesDS/fortnite-yolo11m
+./scripts/download-community-model.sh files jparedesDS/fortnite-yolo11m main
+```
+
+Download a named file into the local community-model directory:
+
+```bash
+./scripts/download-community-model.sh download \
+  jparedesDS/fortnite-yolo11m \
+  fortnite-yolo11m.pt \
+  --revision main \
+  --output models/community/fortnite-yolo11m.pt
+```
+
+### Full dependency environment
+
+Inside workspace:
+
+```bash
+docker system df
+sudo ./scripts/build-deps.sh
+rm -rf .venv
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install numpy pillow onnx onnxruntime huggingface_hub
+make clean
+make
+make test
+```
+
+Only export/download tooling requires Torch and Ultralytics:
+
+```bash
+.venv/bin/pip install ultralytics
+./scripts/download-community-model.sh fortnite --export-onnx
+```
+
+If the container reports an `oserror` or partial extraction despite available
+host space, stop active containers and rebuild the dev container rather than
+deleting broad host storage. 
+
+For fine-grained tokens, scope repository read access. Accept the model agreement using the same account.
 
 This weight detects Fortnite players and heads. It is not an elimination classifier and
 VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter
