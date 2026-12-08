@@ -31,6 +31,7 @@ done
 
     run_check "no stale vidcom workspace paths" bash -c '! grep -R -n --include="*.sh" --include="*.py" "/workspaces/vidcom" "$1/scripts" >/dev/null' _ "$PROJECT_DIR"
     run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
+    run_check "build-deps uses resumable training downloads" bash -c 'grep -q -- "--resume-retries 100" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
     run_check "Fortnite detector argument parser is reachable" bash -c '"$1/.venv/bin/python" "$1/scripts/detect-fortnite.py" --help >/dev/null' _ "$PROJECT_DIR"
     run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$PROJECT_DIR/.venv/bin/python" "$PROJECT_DIR/scripts/detect-fortnite.py"
     run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"

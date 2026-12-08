@@ -20,6 +20,16 @@ TENSORRT_VERSION="${TENSORRT_VERSION:-10.8.0}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
+run_as_owner() {
+    local project_owner
+    project_owner=$(stat -c '%U' "$PROJECT_DIR")
+    if [[ $(id -u) -eq 0 ]] && id "$project_owner" >/dev/null 2>&1; then
+        sudo -u "$project_owner" -H "$@"
+    else
+        "$@"
+    fi
+}
+
 # Ensure standard CUDA path is included (especially when run with sudo)
 if [[ -d "/usr/local/cuda/bin" ]] && [[ ":$PATH:" != *":/usr/local/cuda/bin:"* ]]; then
     export PATH="/usr/local/cuda/bin:$PATH"
@@ -88,15 +98,6 @@ install_ocr_stack() {
 
     # Python venv for model training / ONNX conversion (PEP-668 safe)
     local VENV_DIR="${PROJECT_DIR}/.venv"
-    local VENV_OWNER
-    VENV_OWNER=$(stat -c '%U' "$PROJECT_DIR")
-    run_as_owner() {
-        if [[ $(id -u) -eq 0 && -n "$VENV_OWNER" ]] && id "$VENV_OWNER" >/dev/null 2>&1; then
-            sudo -u "$VENV_OWNER" -H "$@"
-        else
-            "$@"
-        fi
-    }
     if [[ ! -x "$VENV_DIR/bin/python" ]] ||
        ! "$VENV_DIR/bin/python" -c 'import sys; assert sys.prefix != sys.base_prefix' >/dev/null 2>&1 ||
        ! "$VENV_DIR/bin/python" -c 'import numpy, onnx, onnxruntime, PIL' >/dev/null 2>&1; then
@@ -110,6 +111,27 @@ install_ocr_stack() {
         numpy onnx onnxruntime pillow
 
     log_info "OCR stack installed (tesseract + venv at $VENV_DIR)"
+}
+
+#------------------------------------------------------------------------------
+# Training/export stack (Ultralytics + Hugging Face Hub)
+#------------------------------------------------------------------------------
+install_training_stack() {
+    log_info "Installing training/export stack..."
+
+    local VENV_DIR="${PROJECT_DIR}/.venv"
+    if [[ ! -x "$VENV_DIR/bin/python" ]]; then
+        run_as_owner python3 -m venv "$VENV_DIR"
+    fi
+
+    # PIP_NO_CACHE_DIR avoids resumable partial-wheel residue; resume-retries
+    # allows the large Torch wheel to survive brief network interruptions.
+    run_as_owner env PIP_NO_CACHE_DIR=1 PIP_RESUME_RETRIES=100 \
+        "$VENV_DIR/bin/pip" install --timeout 60 --retries 100 \
+        --resume-retries 100 \
+        ultralytics huggingface_hub
+
+    log_info "Training/export stack installed"
 }
 
 #------------------------------------------------------------------------------
@@ -288,6 +310,14 @@ verify_installation() {
         log_error "✗ tesseract not found"
         ((ERRORS++))
     fi
+
+    # Check training/export stack
+    if [[ -x "$PROJECT_DIR/.venv/bin/python" ]] &&
+       "$PROJECT_DIR/.venv/bin/python" -c 'import ultralytics, huggingface_hub' >/dev/null 2>&1; then
+        log_info "✓ Training/export stack: Ultralytics + Hugging Face Hub"
+    else
+        log_warn "⚠ Training/export stack not installed"
+    fi
     
     # Check TensorRT
     if dpkg-query -W -f='${Status}' libnvinfer11 2>/dev/null | grep -q "ok installed"; then
@@ -326,6 +356,7 @@ main() {
     install_jq
     install_bc
     install_ocr_stack
+    install_training_stack
     install_tensorrt
     install_onnxruntime
     
