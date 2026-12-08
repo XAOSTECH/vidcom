@@ -20,6 +20,11 @@ TENSORRT_VERSION="${TENSORRT_VERSION:-10.8.0}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
+# Ensure standard CUDA path is included (especially when run with sudo)
+if [ -d "/usr/local/cuda/bin" ] && [[ ":$PATH:" != *":/usr/local/cuda/bin:"* ]]; then
+    export PATH="/usr/local/cuda/bin:$PATH"
+fi
+
 # Detect CUDA version
 if command -v nvcc &>/dev/null; then
     CUDA_VERSION=$(nvcc --version | grep -oP 'release \K[0-9]+\.[0-9]+')
