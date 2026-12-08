@@ -244,6 +244,18 @@ verify_installation() {
     log_info "Verifying installation..."
     
     local ERRORS=0
+
+    # Install the general YOLO26 ONNX weight bundled with the container when available.
+    if [[ -f /opt/models/yolo26n.onnx ]]; then
+        mkdir -p "$PROJECT_DIR/models"
+        cp --update=none /opt/models/yolo26n.onnx "$PROJECT_DIR/models/yolo26n.onnx"
+        chown "$(stat -c '%u:%g' "$PROJECT_DIR")" "$PROJECT_DIR/models/yolo26n.onnx" 2>/dev/null || true
+        log_info "✓ YOLO26n weight: $PROJECT_DIR/models/yolo26n.onnx"
+    elif [[ -f "$PROJECT_DIR/models/yolo26n.onnx" ]]; then
+        log_info "✓ YOLO26n weight: $PROJECT_DIR/models/yolo26n.onnx"
+    else
+        log_warn "⚠ YOLO26n weight not found"
+    fi
     
     # Check jq
     if command -v jq &>/dev/null; then
@@ -278,7 +290,7 @@ verify_installation() {
     fi
     
     # Check TensorRT
-    if dpkg -l | grep -qE 'libnvinfer(11|-lean11|-vc-plugin11|-dispatch11)' || dpkg -l | grep -q 'libnvinfer[[:digit:]]'; then
+    if dpkg-query -W -f='${Status}' libnvinfer11 2>/dev/null | grep -q "ok installed"; then
         local TRT_VER=$(dpkg-query -W -f='${Version}' libnvinfer-lean11 2>/dev/null || dpkg-query -W -f='${Version}' libnvinfer11 2>/dev/null || echo "unknown")
         log_info "✓ TensorRT: $TRT_VER"
     else
@@ -286,10 +298,12 @@ verify_installation() {
     fi
     
     # Check FFmpeg NVENC
-    if ffmpeg -hide_banner -encoders 2>/dev/null | grep -qE '(h264|hevc|av1)_nvenc'; then
+    if timeout 10 ffmpeg -hide_banner -loglevel error \
+        -f lavfi -i "nullsrc=s=256x256:d=1" \
+        -c:v h264_nvenc -f null - >/dev/null 2>&1; then
         log_info "✓ FFmpeg NVENC: available"
     else
-        log_warn "⚠ FFmpeg NVENC not available"
+        log_warn "⚠ FFmpeg NVENC GPU encode test failed"
     fi
     
     if [[ $ERRORS -eq 0 ]]; then
