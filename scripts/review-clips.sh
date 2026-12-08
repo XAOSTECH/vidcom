@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 DB="${VIDCOM_REVIEW_DB:-$PROJECT_DIR/models/reviews.db}"
-DATASET="$PROJECT_DIR/datasets/review"
+DATASET="${VIDCOM_REVIEW_DATASET:-$PROJECT_DIR/datasets/review}"
 
 usage() {
     cat <<'EOF'

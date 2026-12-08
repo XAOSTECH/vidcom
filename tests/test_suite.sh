@@ -29,6 +29,9 @@ for script in "$PROJECT_DIR"/scripts/*.sh; do
     run_check "bash syntax: $(basename "$script")" bash -n "$script"
 done
 
+    run_check "no stale vidcom workspace paths" bash -c '! grep -R -n --include="*.sh" --include="*.py" "/workspaces/vidcom" "$1/scripts" >/dev/null' _ "$PROJECT_DIR"
+    run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
+
 run_check "encoder exposes format options" bash -c 'grep -q -- "--format" "$1"' _ "$PROJECT_DIR/scripts/encode-short.sh"
 run_check "fetch refuses implicit yt-dlp" bash -c '! "$1" download test-id >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/yt-fetch.sh"
 run_check "model registry resolves Fortnite" bash -c '"$1" resolve fortnite | grep -q .onnx' _ "$PROJECT_DIR/scripts/model-registry.sh"
@@ -75,6 +78,7 @@ assert "test-video" in result.stdout
 PY
 
 export VIDCOM_REVIEW_DB="$TMP_DIR/reviews.db"
+export VIDCOM_REVIEW_DATASET="$TMP_DIR/review-dataset"
 run_check "review database initialises" "$PROJECT_DIR/scripts/review-clips.sh" init
 CLIP_ID=$("$PROJECT_DIR/scripts/review-clips.sh" add \
     --source "/tmp/source.mp4" \
@@ -87,10 +91,23 @@ run_check "review clip can be confirmed" "$PROJECT_DIR/scripts/review-clips.sh" 
 run_check "confirmed review exports JSONL" bash -c '"$1" export confirmed | grep -q review-confirmed.jsonl' _ "$PROJECT_DIR/scripts/review-clips.sh"
 
 if [[ -f "$PROJECT_DIR/build/vidcom" ]]; then
-    if ldd "$PROJECT_DIR/build/vidcom" 2>/dev/null | grep -q "not found"; then
-        echo "[SKIP] C binary cannot load; shared libraries are incomplete"
+    run_check "C binary responds to help" "$PROJECT_DIR/build/vidcom" help
+
+    LIVE_VOD="$PROJECT_DIR/output/source/Mxpp6tzJfbk.mp4"
+    if [[ -f "$LIVE_VOD" ]]; then
+        LIVE_OUTPUT="$TMP_DIR/live"
+        mkdir -p "$LIVE_OUTPUT"
+        run_check "live VOD encodes vertical and horizontal" bash -c \
+            '"$1" "$2" "$3/live.mp4" 00:00:05 2 --format both --cpu >/dev/null' \
+            _ "$PROJECT_DIR/scripts/encode-short.sh" "$LIVE_VOD" "$LIVE_OUTPUT"
+        run_check "live vertical output has 1080x1920 dimensions" bash -c \
+            'ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$1/live-vertical.mp4" | grep -qx "1080x1920"' \
+            _ "$LIVE_OUTPUT"
+        run_check "live horizontal output has 1920x1080 dimensions" bash -c \
+            'ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$1/live-horizontal.mp4" | grep -qx "1920x1080"' \
+            _ "$LIVE_OUTPUT"
     else
-        run_check "C binary responds to help" "$PROJECT_DIR/build/vidcom" help
+        echo "[SKIP] Live VOD test source not present"
     fi
 else
     echo "[SKIP] C binary not built"
