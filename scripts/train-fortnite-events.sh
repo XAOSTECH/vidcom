@@ -40,20 +40,44 @@ EOF
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --data) DATA_YAML="$2"; shift 2 ;;
-        --model) BASE_MODEL="$2"; shift 2 ;;
-        --epochs) EPOCHS="$2"; shift 2 ;;
-        --batch) BATCH_SIZE="$2"; shift 2 ;;
-        --imgsz) IMAGE_SIZE="$2"; shift 2 ;;
-        --device) DEVICE="$2"; shift 2 ;;
-        --resume) RESUME=true; shift ;;
-        --export-engine) EXPORT_ENGINE=true; shift ;;
-        -h|--help) usage; exit 0 ;;
-        *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
+        --data)
+            DATA_YAML="$2"; shift 2
+            ;;
+        --model)
+            BASE_MODEL="$2"; shift 2
+            ;;
+        --epochs)
+            EPOCHS="$2"; shift 2
+            ;;
+        --batch)
+            BATCH_SIZE="$2"; shift 2
+            ;;
+        --imgsz)
+            IMAGE_SIZE="$2"; shift 2
+            ;;
+        --device)
+            DEVICE="$2"; shift 2
+            ;;
+        --resume)
+            RESUME=true; shift
+            ;;
+        --export-engine)
+            EXPORT_ENGINE=true; shift
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2; exit 1
+            ;;
     esac
 done
 
-[[ -n "$DATA_YAML" && -f "$DATA_YAML" ]] || { echo "Missing --data <data.yaml>" >&2; usage >&2; exit 1; }
+[[ -n "$DATA_YAML" && -f "$DATA_YAML" ]] || {
+    echo "Missing --data <data.yaml>" >&2
+    usage >&2; exit 1
+}
 
 PYTHON_BIN=$("$SCRIPT_DIR/python-env.sh" ultralytics)
 export ULTRALYTICS_HOME="${ULTRALYTICS_HOME:-/opt/ultralytics}"
@@ -102,7 +126,9 @@ LAST_PT="$RUN_DIR/weights/last.pt"
 if [[ ! -f "$BEST_PT" && -f "$LAST_PT" ]]; then
     BEST_PT="$LAST_PT"
 fi
-[[ -f "$BEST_PT" ]] || { echo "Training did not produce a checkpoint" >&2; exit 1; }
+[[ -f "$BEST_PT" ]] || {
+    echo "Training did not produce a checkpoint" >&2; exit 1
+}
 
 FINAL_ONNX="$PROJECT_DIR/models/fortnite-events.onnx"
 "$PYTHON_BIN" - "$BEST_PT" "$IMAGE_SIZE" "$FINAL_ONNX" "$EXPORT_ENGINE" <<'PY'

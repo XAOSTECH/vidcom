@@ -11,8 +11,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-log_info()  { echo -e "${GREEN}[INFO]${NC} $*" >&2; }
-log_warn()  { echo -e "${YELLOW}[WARN]${NC} $*" >&2; }
+log_info() { echo -e "${GREEN}[INFO]${NC} $*" >&2; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $*" >&2; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
 usage() {
@@ -32,11 +32,11 @@ while [[ $# -gt 0 ]]; do
             PROFILE="$2"
             shift 2
             ;;
-        --setup|--status|--refresh|--revoke)
+        --setup | --status | --refresh | --revoke)
             ACTION="$1"
             shift
             ;;
-        --help|-h)
+        --help | -h)
             usage
             exit 0
             ;;
@@ -136,7 +136,7 @@ elif getattr(server, "code", ""):
 else:
     print("ERROR:no_authorisation_code")
 PY
-)
+    )
 
     if [[ "$response" == ERROR:* ]]; then
         log_error "OAuth authorisation failed: ${response#ERROR:}"
@@ -163,16 +163,20 @@ PY
     jq -n \
         --arg access "$access_token" \
         --arg refresh "$refresh_token" \
-        --argjson expires "$(( $(date +%s) + expires_in ))" \
+        --argjson expires "$(($(date +%s) + expires_in))" \
         '{access_token:$access,refresh_token:$refresh,expires_at:$expires,created_at:now|floor}' \
-        > "$TOKEN_FILE"
+        >"$TOKEN_FILE"
     chmod 600 "$TOKEN_FILE"
     log_info "OAuth profile saved: $PROFILE"
 }
 
 refresh_token() {
-    [[ -f "$TOKEN_FILE" ]] || { log_error "No token found for '$PROFILE'. Run --setup"; exit 1; }
-    [[ -f "$CREDENTIALS_FILE" ]] || { log_error "Client secrets not found"; exit 1; }
+    [[ -f "$TOKEN_FILE" ]] || {
+        log_error "No token found for '$PROFILE'. Run --setup"; exit 1
+    }
+    [[ -f "$CREDENTIALS_FILE" ]] || {
+        log_error "Client secrets not found"; exit 1
+    }
 
     local client_id client_secret refresh
     client_id=$(jq -er '.installed.client_id // .web.client_id' "$CREDENTIALS_FILE")
@@ -189,18 +193,20 @@ refresh_token() {
     local access expires_in
     access=$(jq -er '.access_token' <<<"$exchange")
     expires_in=$(jq -er '.expires_in' <<<"$exchange")
-    jq --arg access "$access" --argjson expires "$(( $(date +%s) + expires_in ))" \
-        '.access_token=$access | .expires_at=$expires' "$TOKEN_FILE" > "${TOKEN_FILE}.tmp"
+    jq --arg access "$access" --argjson expires "$(($(date +%s) + expires_in))" \
+        '.access_token=$access | .expires_at=$expires' "$TOKEN_FILE" >"${TOKEN_FILE}.tmp"
     mv "${TOKEN_FILE}.tmp" "$TOKEN_FILE"
     chmod 600 "$TOKEN_FILE"
     echo "$access"
 }
 
 get_token() {
-    [[ -f "$TOKEN_FILE" ]] || { log_error "No token found for '$PROFILE'. Run --setup"; exit 1; }
+    [[ -f "$TOKEN_FILE" ]] || {
+        log_error "No token found for '$PROFILE'. Run --setup"; exit 1
+    }
     local expires
     expires=$(jq -er '.expires_at // 0' "$TOKEN_FILE")
-    if (( $(date +%s) > expires - 300 )); then
+    if (($(date +%s) > expires - 300)); then
         refresh_token
     else
         jq -er '.access_token' "$TOKEN_FILE"

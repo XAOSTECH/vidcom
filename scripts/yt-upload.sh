@@ -23,7 +23,7 @@ while [[ $# -gt 0 && "$1" == --* ]]; do
             OAUTH_PROFILE="$2"
             shift 2
             ;;
-        --help|-h)
+        --help | -h)
             echo "Usage: $0 [--profile NAME] <video_file> <title> <description> [tags] [category_id] [privacy]"
             exit 0
             ;;
@@ -43,10 +43,10 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-log_info()  { echo -e "${GREEN}[INFO]${NC} $1"; }
-log_warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
+log_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
-log_step()  { echo -e "${CYAN}[STEP]${NC} $1"; }
+log_step() { echo -e "${CYAN}[STEP]${NC} $1"; }
 
 #------------------------------------------------------------------------------
 # Parse arguments
@@ -87,20 +87,20 @@ if [[ ! -f "$VIDEO_FILE" ]]; then
 fi
 
 FILE_SIZE=$(stat -c%s "$VIDEO_FILE")
-if (( FILE_SIZE == 0 )); then
+if ((FILE_SIZE == 0)); then
     log_error "Video file is empty"
     exit 1
 fi
 
 # Check title length (max 100 chars)
-if (( ${#TITLE} > 100 )); then
+if ((${#TITLE} > 100)); then
     log_warn "Title truncated to 100 characters"
     TITLE="${TITLE:0:100}"
 fi
 
 # Validate privacy setting
 case "$PRIVACY" in
-    public|unlisted|private) ;;
+    public | unlisted | private) ;;
     *)
         log_error "Invalid privacy setting: $PRIVACY"
         log_error "Must be: public, unlisted, or private"
@@ -173,12 +173,12 @@ case "$MIME_TYPE" in
     application/octet-stream)
         # Try to determine from extension
         case "${VIDEO_FILE##*.}" in
-            mp4|m4v)  MIME_TYPE="video/mp4" ;;
-            mov)      MIME_TYPE="video/quicktime" ;;
-            avi)      MIME_TYPE="video/x-msvideo" ;;
-            mkv)      MIME_TYPE="video/x-matroska" ;;
-            webm)     MIME_TYPE="video/webm" ;;
-            *)        MIME_TYPE="video/mp4" ;;
+            mp4 | m4v) MIME_TYPE="video/mp4" ;;
+            mov) MIME_TYPE="video/quicktime" ;;
+            avi) MIME_TYPE="video/x-msvideo" ;;
+            mkv) MIME_TYPE="video/x-matroska" ;;
+            webm) MIME_TYPE="video/webm" ;;
+            *) MIME_TYPE="video/mp4" ;;
         esac
         ;;
 esac
@@ -225,7 +225,7 @@ MAX_RETRIES=10
 RETRY=0
 BACKOFF=1
 
-while (( RETRY < MAX_RETRIES )); do
+while ((RETRY < MAX_RETRIES)); do
     # Upload with progress
     RESPONSE=$(curl -X PUT "$UPLOAD_URL" \
         -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -235,12 +235,12 @@ while (( RETRY < MAX_RETRIES )); do
         --progress-bar \
         -w "\n%{http_code}" \
         2>&1)
-    
+
     HTTP_CODE=$(echo "$RESPONSE" | tail -1)
     BODY=$(echo "$RESPONSE" | sed '$d')
-    
+
     case "$HTTP_CODE" in
-        200|201)
+        200 | 201)
             # Success!
             VIDEO_ID=$(echo "$BODY" | jq -r '.id // empty')
             if [[ -n "$VIDEO_ID" ]]; then
@@ -251,7 +251,7 @@ while (( RETRY < MAX_RETRIES )); do
                 echo -e "${GREEN}URL:${NC} https://youtu.be/$VIDEO_ID"
                 echo -e "${GREEN}Studio:${NC} https://studio.youtube.com/video/$VIDEO_ID/edit"
                 echo ""
-                
+
                 # Notify dashboard if script exists
                 local DASHBOARD_SCRIPT="$SCRIPT_DIR/dashboard.sh"
                 if [[ -x "$DASHBOARD_SCRIPT" ]]; then
@@ -259,7 +259,7 @@ while (( RETRY < MAX_RETRIES )); do
                         -of default=noprint_wrappers=1:nokey=1 "$VIDEO_FILE" 2>/dev/null | cut -d. -f1 || echo "0")
                     "$DASHBOARD_SCRIPT" add-upload "$VIDEO_ID" "$TITLE" "Gaming" "$DURATION" 2>/dev/null || true
                 fi
-                
+
                 # Output JSON for scripting
                 echo "$BODY" | jq '{
                     id: .id,
@@ -279,7 +279,7 @@ while (( RETRY < MAX_RETRIES )); do
             # Resume incomplete - not implemented in basic upload
             log_warn "Partial upload (308) - retrying full upload..."
             ;;
-        400|401|403)
+        400 | 401 | 403)
             # Client error - don't retry
             log_error "Upload failed (HTTP $HTTP_CODE)"
             echo "$BODY" | jq -r '.error.message // .' >&2
@@ -296,7 +296,7 @@ while (( RETRY < MAX_RETRIES )); do
             log_warn "Server error ($HTTP_CODE), retry $RETRY/$MAX_RETRIES in ${BACKOFF}s..."
             sleep "$BACKOFF"
             BACKOFF=$((BACKOFF * 2))
-            if (( BACKOFF > 64 )); then BACKOFF=64; fi
+            if ((BACKOFF > 64)); then BACKOFF=64; fi
             ;;
         *)
             log_error "Unexpected response (HTTP $HTTP_CODE)"

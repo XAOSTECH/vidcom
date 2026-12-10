@@ -1,6 +1,6 @@
 #!/bin/bash
 # process-batch.sh - Batch process highlights to YouTube Shorts
-# 
+#
 # Two modes:
 #   1. Manual: Reads a manifest file with highlight timestamps
 #   2. Auto: Uses vidcom highlight detection to find highlights
@@ -27,7 +27,7 @@ if [[ -f "$dotenv_file" ]]; then
         value="${value#\'}"
         printf -v "$key" '%s' "$value"
         export "$key"
-    done < "$dotenv_file"
+    done <"$dotenv_file"
 fi
 
 # Colours
@@ -37,10 +37,10 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-log_info()  { echo -e "${GREEN}[INFO]${NC} $1"; }
-log_warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
+log_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
-log_step()  { echo -e "${CYAN}[STEP]${NC} $1"; }
+log_step() { echo -e "${CYAN}[STEP]${NC} $1"; }
 
 timestamp_to_seconds() {
     local timestamp="$1"
@@ -48,8 +48,15 @@ timestamp_to_seconds() {
     IFS=':' read -r -a parts <<<"$timestamp"
     case "${#parts[@]}" in
         1) seconds="${parts[0]}" ;;
-        2) minutes="${parts[0]}"; seconds="${parts[1]}" ;;
-        3) hours="${parts[0]}"; minutes="${parts[1]}"; seconds="${parts[2]}" ;;
+        2)
+            minutes="${parts[0]}"
+            seconds="${parts[1]}"
+            ;;
+        3)
+            hours="${parts[0]}"
+            minutes="${parts[1]}"
+            seconds="${parts[2]}"
+            ;;
         *) return 1 ;;
     esac
     echo "$((10#$hours * 3600 + 10#$minutes * 60))+$seconds" | bc
@@ -122,7 +129,7 @@ while [[ $# -gt 0 ]]; do
             GAME="$2"
             shift 2
             ;;
-        --player|--username)
+        --player | --username)
             PLAYER="$2"
             shift 2
             ;;
@@ -166,7 +173,7 @@ while [[ $# -gt 0 ]]; do
             REQUIRE_CONFIRMATION=true
             shift
             ;;
-        --help|-h)
+        --help | -h)
             usage
             exit 0
             ;;
@@ -184,9 +191,9 @@ done
 detect_highlights() {
     local video="$1"
     local manifest="$2"
-    
+
     log_step "Auto-detecting highlights in: $video"
-    
+
     # Fortnite has no icon kill-feed -> use the OCR detector (teacher) instead of the YOLO/ONNX path. It also harvests training data for the Crispy model.
     if [[ "${GAME,,}" == "fortnite" ]]; then
         local py
@@ -194,8 +201,8 @@ detect_highlights() {
         log_info "Running OCR detector: $py scripts/detect-fortnite.py \"$video\""
         local fnt_args=("$video" --output "${OUTPUT_DIR}/highlights.json" --fps 0.1)
         [[ -n "$PLAYER" ]] && fnt_args+=(--player "$PLAYER")
-        [[ -z "$PLAYER" && -n "${PLAYER_CHARACTER_NAME:-}" ]] &&
-            fnt_args+=(--player "$PLAYER_CHARACTER_NAME")
+        [[ -z "$PLAYER" && -n "${PLAYER_CHARACTER_NAME:-}" ]] \
+            && fnt_args+=(--player "$PLAYER_CHARACTER_NAME")
         if ! "$py" "${PROJECT_DIR}/scripts/detect-fortnite.py" "${fnt_args[@]}"; then
             log_error "Fortnite OCR detection failed"
             return 1
@@ -204,72 +211,72 @@ detect_highlights() {
         # Build vidcom command
         local cmd="$VIDCOM highlights \"$video\" --confidence $CONFIDENCE"
         [[ -n "$GAME" ]] && cmd+=" --game $GAME"
-        
+
         log_info "Running: $cmd"
-        
+
         # Run highlight detection
         if ! eval "$cmd"; then
             log_error "Highlight detection failed"
             return 1
         fi
     fi
-    
+
     # Check for output JSON
     local json_file="${OUTPUT_DIR}/highlights.json"
     if [[ ! -f "$json_file" ]]; then
         log_error "No highlights.json generated"
         return 1
     fi
-    
+
     # Convert highlights.json to manifest format
     log_info "Converting highlights to manifest..."
-    
+
     local game_name="${GAME:-gaming}"
     local clip_num=0
-    
+
     # Parse segments from JSON and create JSONL manifest
     jq -c '.segments[]' "$json_file" | while read -r segment; do
         ((clip_num++)) || true
-        
+
         # Respect max clips limit
-        if (( clip_num > MAX_CLIPS )); then
+        if ((clip_num > MAX_CLIPS)); then
             break
         fi
-        
+
         local type=$(echo "$segment" | jq -r '.type')
         local start=$(echo "$segment" | jq -r '.start')
         local end=$(echo "$segment" | jq -r '.end')
         local confidence=$(echo "$segment" | jq -r '.confidence')
-        
+
         # Calculate duration
         local duration=$(echo "$end - $start" | bc)
-        
+
         # Clamp duration to Shorts limits
-        if (( $(echo "$duration < 10" | bc -l) )); then
+        if (($(echo "$duration < 10" | bc -l))); then
             duration=10
             # Adjust start to include more context
             start=$(echo "$start - 5" | bc)
-            if (( $(echo "$start < 0" | bc -l) )); then
+            if (($(echo "$start < 0" | bc -l))); then
                 start=0
             fi
-        elif (( $(echo "$duration > 55" | bc -l) )); then
+        elif (($(echo "$duration > 55" | bc -l))); then
             duration=55
         fi
-        
+
         # Format timestamp as HH:MM:SS
-        local start_ts=$(printf "%02d:%02d:%02d" $((${start%.*}/3600)) $(((${start%.*}%3600)/60)) $((${start%.*}%60)))
-        
+        local start_ts=$(printf "%02d:%02d:%02d" $((${start%.*} / 3600)) $(((${start%.*} % 3600) / 60)) $((${start%.*} % 60)))
+
         # Generate title
         local title="${game_name^} ${type} #${clip_num}"
-        
+
         # Output JSONL line
         echo "{\"input\": \"$video\", \"start\": \"$start_ts\", \"duration\": ${duration%.*}, \"title\": \"$title\", \"tags\": \"$game_name,shorts,gaming,$type\", \"event\": \"$type\", \"confidence\": ${confidence:-0.5}}"
-        
-    done > "$manifest"
-    
-    local count=$(wc -l < "$manifest")
+
+    done >"$manifest"
+
+    local count=$(wc -l <"$manifest")
     log_info "Generated manifest with $count highlight(s)"
-    
+
     return 0
 }
 
@@ -286,9 +293,9 @@ mkdir -p "$OUTPUT_DIR"
 # Determine mode based on file extension and --auto flag
 if [[ "$AUTO_DETECT" == "true" ]]; then
     # Auto mode: detect highlights first
-    VIDEO_INPUT="$MANIFEST"  # In auto mode, first arg is video
+    VIDEO_INPUT="$MANIFEST" # In auto mode, first arg is video
     MANIFEST="${OUTPUT_DIR}/auto_manifest.jsonl"
-    
+
     if ! detect_highlights "$VIDEO_INPUT" "$MANIFEST"; then
         log_error "Failed to detect highlights"
         exit 1
@@ -299,7 +306,7 @@ elif [[ "$MANIFEST" == *.mp4 || "$MANIFEST" == *.mkv || "$MANIFEST" == *.avi || 
     exit 1
 fi
 
-TOTAL=$(wc -l < "$MANIFEST" | tr -d ' ')
+TOTAL=$(wc -l <"$MANIFEST" | tr -d ' ')
 log_info "Processing $TOTAL highlight(s) from $MANIFEST"
 
 #------------------------------------------------------------------------------
@@ -313,9 +320,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     # Skip empty lines and comments
     [[ -z "$line" ]] && continue
     [[ "$line" == \#* ]] && continue
-    
+
     PROCESSED=$((PROCESSED + 1))
-    
+
     if ! echo "$line" | jq -e 'type == "object" and (.input|type=="string") and (.start|type=="string") and (.duration|type=="number")' >/dev/null 2>&1; then
         log_error "  Invalid manifest JSON line: $line"
         FAILED=$((FAILED + 1))
@@ -334,29 +341,29 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     EVENT=$(echo "$line" | jq -r '.event // ""')
     SOURCE_START=$(timestamp_to_seconds "$START")
     SOURCE_END=$(echo "$SOURCE_START + $DURATION" | bc)
-    
+
     # Generate output filename
     SAFE_TITLE=$(echo "$TITLE" | tr -cs '[:alnum:]' '_' | head -c 50)
     OUTPUT_FILE="${OUTPUT_DIR}/short_$(printf '%03d' $PROCESSED)_${SAFE_TITLE}.mp4"
-    
+
     echo ""
     log_step "[$PROCESSED/$TOTAL] $TITLE"
     log_info "  Input: $INPUT"
     log_info "  Segment: $START for ${DURATION}s"
     log_info "  Output: $OUTPUT_FILE"
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "  [DRY RUN] Would encode and upload"
         continue
     fi
-    
+
     # Validate input exists
     if [[ ! -f "$INPUT" ]]; then
         log_error "  Input file not found: $INPUT"
         FAILED=$((FAILED + 1))
         continue
     fi
-    
+
     # Encode
     if ! "$SCRIPT_DIR/encode-short.sh" "$INPUT" "$OUTPUT_FILE" "$START" "$DURATION" --focus "$FOCUS" --format "$FORMAT"; then
         log_error "  Encoding failed"
@@ -385,7 +392,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 --model "${GAME:+$("$SCRIPT_DIR/model-registry.sh" resolve "$GAME")}" >/dev/null
         fi
     done
-    
+
     # Upload if requested
     if [[ "$UPLOAD" == "true" ]]; then
         log_info "  Uploading to YouTube..."
@@ -415,15 +422,15 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 log_error "  Upload failed: $upload_file"
             fi
         done
-        
+
         # Rate limit: wait between uploads
-        if (( PROCESSED < TOTAL )); then
+        if ((PROCESSED < TOTAL)); then
             log_info "  Waiting 30s before next upload..."
             sleep 30
         fi
     fi
-    
-done < "$MANIFEST"
+
+done <"$MANIFEST"
 
 #------------------------------------------------------------------------------
 # Summary
@@ -441,6 +448,6 @@ fi
 echo ""
 log_info "Output directory: $OUTPUT_DIR"
 
-if (( FAILED > 0 )); then
+if ((FAILED > 0)); then
     exit 1
 fi

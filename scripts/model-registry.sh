@@ -32,7 +32,9 @@ case "$COMMAND" in
         ;;
     resolve)
         GAME="${1:-}"
-        [[ -n "$GAME" ]] || { usage >&2; exit 1; }
+        [[ -n "$GAME" ]] || {
+            usage >&2; exit 1
+        }
         MATCH=$(jq -r --arg game "$GAME" '.game_defaults[$game] // ""' "$REGISTRY")
         if [[ -n "$MATCH" ]]; then
             GAME_MATCH=$(jq -r --arg name "$MATCH" --arg game "$GAME" \
@@ -50,29 +52,37 @@ case "$COMMAND" in
         ;;
     get)
         NAME="${1:-}"
-        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" |
-            jq -r '.path // empty'
+        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" \
+            | jq -r '.path // empty'
         ;;
     set-default)
         NAME="${1:-}"
-        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" >/dev/null ||
-            { echo "Unknown model: $NAME" >&2; exit 1; }
+        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" >/dev/null \
+            || {
+                echo "Unknown model: $NAME" >&2; exit 1
+            }
         tmp=$(mktemp)
-        jq --arg name "$NAME" '.default=$name' "$REGISTRY" > "$tmp"
+        jq --arg name "$NAME" '.default=$name' "$REGISTRY" >"$tmp"
         mv "$tmp" "$REGISTRY"
         ;;
     set-game-default)
         GAME="${1:-}"
         NAME="${2:-}"
-        [[ -n "$GAME" && -n "$NAME" ]] || { echo "set-game-default requires a game and model name" >&2; exit 1; }
-        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" >/dev/null ||
-            { echo "Unknown model: $NAME" >&2; exit 1; }
+        [[ -n "$GAME" && -n "$NAME" ]] || {
+            echo "set-game-default requires a game and model name" >&2; exit 1
+        }
+        jq -e --arg name "$NAME" '.models[$name] // empty' "$REGISTRY" >/dev/null \
+            || {
+                echo "Unknown model: $NAME" >&2; exit 1
+            }
         jq -e --arg game "$GAME" --arg name "$NAME" \
-           '.models[$name].games | index($game)' "$REGISTRY" >/dev/null ||
-            { echo "Model '$NAME' is not registered for '$GAME'" >&2; exit 1; }
+            '.models[$name].games | index($game)' "$REGISTRY" >/dev/null \
+            || {
+                echo "Model '$NAME' is not registered for '$GAME'" >&2; exit 1
+            }
         tmp=$(mktemp)
         jq --arg game "$GAME" --arg name "$NAME" \
-           '.game_defaults[$game]=$name' "$REGISTRY" > "$tmp"
+            '.game_defaults[$game]=$name' "$REGISTRY" >"$tmp"
         mv "$tmp" "$REGISTRY"
         ;;
     register)
@@ -83,20 +93,30 @@ case "$COMMAND" in
         GAMES=()
         while [[ $# -gt 0 ]]; do
             case "$1" in
-                --path) PATH="$2"; shift 2 ;;
-                --base) BASE="$2"; shift 2 ;;
-                --game) GAMES+=("$2"); shift 2 ;;
-                *) echo "Unknown option: $1" >&2; exit 1 ;;
+                --path)
+                    PATH="$2"; shift 2
+                    ;;
+                --base)
+                    BASE="$2"; shift 2
+                    ;;
+                --game)
+                    GAMES+=("$2"); shift 2
+                    ;;
+                *)
+                    echo "Unknown option: $1" >&2; exit 1
+                    ;;
             esac
         done
-        [[ -n "$NAME" && -n "$PATH" ]] || { echo "register requires a name and --path" >&2; exit 1; }
+        [[ -n "$NAME" && -n "$PATH" ]] || {
+            echo "register requires a name and --path" >&2; exit 1
+        }
         tmp=$(mktemp)
         jq --arg name "$NAME" --arg path "$PATH" --arg base "$BASE" \
-           --argjson games "$(jq -cn '$ARGS.positional' --args "${GAMES[@]}")" \
-           '.models[$name]={kind:"onnx",path:$path,base:$base,games:$games}' "$REGISTRY" > "$tmp"
+            --argjson games "$(jq -cn '$ARGS.positional' --args "${GAMES[@]}")" \
+            '.models[$name]={kind:"onnx",path:$path,base:$base,games:$games}' "$REGISTRY" >"$tmp"
         mv "$tmp" "$REGISTRY"
         ;;
-    ""|--help|-h|help)
+    "" | --help | -h | help)
         usage
         ;;
     *)

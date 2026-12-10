@@ -10,8 +10,14 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 PASSED=0
 FAILED=0
 
-pass() { echo "[PASS] $1"; PASSED=$((PASSED + 1)); }
-fail() { echo "[FAIL] $1" >&2; FAILED=$((FAILED + 1)); }
+pass() {
+    echo "[PASS] $1"
+    PASSED=$((PASSED + 1))
+}
+fail() {
+    echo "[FAIL] $1" >&2
+    FAILED=$((FAILED + 1))
+}
 
 run_check() {
     local name="$1"
@@ -29,22 +35,22 @@ for script in "$PROJECT_DIR"/scripts/*.sh; do
     run_check "bash syntax: $(basename "$script")" bash -n "$script"
 done
 
-    run_check "no stale vidcom workspace paths" bash -c '! grep -R -n --include="*.sh" --include="*.py" "/workspaces/vidcom" "$1/scripts" >/dev/null' _ "$PROJECT_DIR"
-    run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
-    run_check "build-deps uses resumable training downloads" bash -c 'grep -q -- "--resume-retries 100" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
-    OCR_PY=$("$PROJECT_DIR/scripts/python-env.sh" ocr)
-    ULTRALYTICS_PY=$("$PROJECT_DIR/scripts/python-env.sh" ultralytics)
-    run_check "Python environment resolver finds OCR dependencies" test -n "$OCR_PY"
-    run_check "Python environment resolver finds Ultralytics" test -n "$ULTRALYTICS_PY"
-    run_check "Fortnite detector argument parser is reachable" bash -c '"$1" "$2" --help >/dev/null' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
-    run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
-    run_check "Fortnite dataset exporter exposes dry-run mode" bash -c '"$1" "$2" --help 2>&1 | grep -q -- "--dry-run"' _ "$OCR_PY" "$PROJECT_DIR/scripts/prepare-fortnite-dataset.py"
-    run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"
-    run_check "community weight downloader exposes search command" bash -c '"$1" --help 2>&1 | grep -q "search"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
-    run_check "community weight downloader exposes browser login bootstrap" bash -c '"$1" --help 2>&1 | grep -q -- "--login-browser"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
-    run_check "Hugging Face public search works" bash -c '"$1" search valorant --limit 1 | grep -q "/"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
-    printf 'not-json\n' > "$TMP_DIR/invalid.jsonl"
-    run_check "manifest parser rejects invalid JSON" bash -c '! "$1" "$2" --dry-run --output "$3" >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/process-batch.sh" "$TMP_DIR/invalid.jsonl" "$TMP_DIR/output"
+run_check "no stale vidcom workspace paths" bash -c '! grep -R -n --include="*.sh" --include="*.py" "/workspaces/vidcom" "$1/scripts" >/dev/null' _ "$PROJECT_DIR"
+run_check "build-deps restores CUDA path under sudo-style PATH" bash -c 'grep -q "/usr/local/cuda/bin" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
+run_check "build-deps uses resumable training downloads" bash -c 'grep -q -- "--resume-retries 100" "$1/scripts/build-deps.sh"' _ "$PROJECT_DIR"
+OCR_PY=$("$PROJECT_DIR/scripts/python-env.sh" ocr)
+ULTRALYTICS_PY=$("$PROJECT_DIR/scripts/python-env.sh" ultralytics)
+run_check "Python environment resolver finds OCR dependencies" test -n "$OCR_PY"
+run_check "Python environment resolver finds Ultralytics" test -n "$ULTRALYTICS_PY"
+run_check "Fortnite detector argument parser is reachable" bash -c '"$1" "$2" --help >/dev/null' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
+run_check "Fortnite detector uses slow full-VOD scan default" bash -c '"$1" "$2" --help 2>&1 | grep -q "default 0.1"' _ "$OCR_PY" "$PROJECT_DIR/scripts/detect-fortnite.py"
+run_check "Fortnite dataset exporter exposes dry-run mode" bash -c '"$1" "$2" --help 2>&1 | grep -q -- "--dry-run"' _ "$OCR_PY" "$PROJECT_DIR/scripts/prepare-fortnite-dataset.py"
+run_check "community Fortnite weight downloader exists" test -x "$PROJECT_DIR/scripts/download-community-model.sh"
+run_check "community weight downloader exposes search command" bash -c '"$1" --help 2>&1 | grep -q "search"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
+run_check "community weight downloader exposes browser login bootstrap" bash -c '"$1" --help 2>&1 | grep -q -- "--login-browser"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
+run_check "Hugging Face public search works" bash -c '"$1" search valorant --limit 1 | grep -q "/"' _ "$PROJECT_DIR/scripts/download-community-model.sh"
+printf 'not-json\n' >"$TMP_DIR/invalid.jsonl"
+run_check "manifest parser rejects invalid JSON" bash -c '! "$1" "$2" --dry-run --output "$3" >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/process-batch.sh" "$TMP_DIR/invalid.jsonl" "$TMP_DIR/output"
 
 run_check "encoder exposes format options" bash -c 'grep -q -- "--format" "$1"' _ "$PROJECT_DIR/scripts/encode-short.sh"
 run_check "fetch refuses implicit yt-dlp" bash -c '! "$1" download test-id >/dev/null 2>&1' _ "$PROJECT_DIR/scripts/yt-fetch.sh"
@@ -134,4 +140,4 @@ fi
 echo
 echo "Passed: $PASSED"
 echo "Failed: $FAILED"
-(( FAILED == 0 ))
+((FAILED == 0))

@@ -10,8 +10,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-log_info()  { echo -e "${GREEN}[INFO]${NC} $1"; }
-log_warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
+log_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
 # Configuration
@@ -60,7 +60,7 @@ install_jq() {
         log_info "jq already installed: $(jq --version)"
         return 0
     fi
-    
+
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends jq
     log_info "jq installed: $(jq --version)"
@@ -75,7 +75,7 @@ install_bc() {
         log_info "bc already installed"
         return 0
     fi
-    
+
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends bc
     log_info "bc installed"
@@ -97,8 +97,8 @@ install_ocr_stack() {
     fi
 
     local CONTAINER_PY="/opt/venvs/ultralytics/bin/python"
-    if [[ -x "$CONTAINER_PY" ]] &&
-       "$CONTAINER_PY" -c 'import numpy, PIL' >/dev/null 2>&1; then
+    if [[ -x "$CONTAINER_PY" ]] \
+        && "$CONTAINER_PY" -c 'import numpy, PIL' >/dev/null 2>&1; then
         log_info "Using container Ultralytics environment: $CONTAINER_PY"
         log_info "OCR stack ready"
         return 0
@@ -106,9 +106,9 @@ install_ocr_stack() {
 
     # Project venv fallback for environments where /opt is unavailable.
     local VENV_DIR="${PROJECT_DIR}/.venv"
-    if [[ ! -x "$VENV_DIR/bin/python" ]] ||
-       ! "$VENV_DIR/bin/python" -c 'import sys; assert sys.prefix != sys.base_prefix' >/dev/null 2>&1 ||
-       ! "$VENV_DIR/bin/python" -c 'import numpy, onnx, onnxruntime, PIL' >/dev/null 2>&1; then
+    if [[ ! -x "$VENV_DIR/bin/python" ]] \
+        || ! "$VENV_DIR/bin/python" -c 'import sys; assert sys.prefix != sys.base_prefix' >/dev/null 2>&1 \
+        || ! "$VENV_DIR/bin/python" -c 'import numpy, onnx, onnxruntime, PIL' >/dev/null 2>&1; then
         log_info "Creating Python venv at $VENV_DIR"
         rm -rf "$VENV_DIR"
         run_as_owner python3 -m venv "$VENV_DIR"
@@ -128,8 +128,8 @@ install_training_stack() {
     log_info "Installing training/export stack..."
 
     local CONTAINER_PY="/opt/venvs/ultralytics/bin/python"
-    if [[ -x "$CONTAINER_PY" ]] &&
-       "$CONTAINER_PY" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+    if [[ -x "$CONTAINER_PY" ]] \
+        && "$CONTAINER_PY" -c 'import ultralytics, torch' >/dev/null 2>&1; then
         log_info "Using container Ultralytics environment: $CONTAINER_PY"
         "$CONTAINER_PY" -c 'import ultralytics, torch; print(f"Ultralytics {ultralytics.__version__}")'
         log_info "Training/export stack ready"
@@ -156,17 +156,17 @@ install_training_stack() {
 #------------------------------------------------------------------------------
 install_tensorrt() {
     log_info "Installing TensorRT..."
-    
+
     # Check if already installed
     if dpkg -l | grep -q libnvinfer; then
         log_info "TensorRT already installed"
         dpkg-query -W 'libnvinfer*' 2>/dev/null | head -3 || true
         return 0
     fi
-    
+
     # TensorRT is available from cuda-keyring repos (already installed in container)
     sudo apt-get update
-    
+
     # CUDA 13.5 repositories expose TensorRT runtime package 11.
     sudo apt-get install -y --no-install-recommends \
         libnvinfer11 \
@@ -174,10 +174,10 @@ install_tensorrt() {
         libnvinfer-vc-plugin11 \
         libnvinfer-dispatch11 \
         libnvinfer-headers-dev
-    
+
     # Lock versions to prevent accidental upgrades
     sudo apt-mark hold libnvinfer11 libnvinfer-lean11 libnvinfer-vc-plugin11 libnvinfer-dispatch11 2>/dev/null || true
-    
+
     log_info "TensorRT installed successfully"
     dpkg-query -W 'libnvinfer*' 2>/dev/null | head -5 || true
 }
@@ -187,7 +187,7 @@ install_tensorrt() {
 #------------------------------------------------------------------------------
 install_onnxruntime() {
     log_info "Installing ONNX Runtime ${ONNX_VERSION} (C API)..."
-    
+
     # Check if already installed
     if [[ -f /usr/local/lib/libonnxruntime.so ]]; then
         log_info "ONNX Runtime already installed at /usr/local/lib/libonnxruntime.so"
@@ -197,14 +197,14 @@ install_onnxruntime() {
         fi
         return 0
     fi
-    
+
     local TMPDIR=$(mktemp -d)
     cd "$TMPDIR"
-    
+
     # Download GPU build (includes CUDA and TensorRT execution providers)
     local ARCHIVE="onnxruntime-linux-x64-gpu-${ONNX_VERSION}.tgz"
     local URL="https://github.com/microsoft/onnxruntime/releases/download/v${ONNX_VERSION}/${ARCHIVE}"
-    
+
     log_info "Downloading from: $URL"
     wget -q --show-progress "$URL" -O "$ARCHIVE" || {
         log_error "Failed to download ONNX Runtime. Check version availability."
@@ -212,27 +212,27 @@ install_onnxruntime() {
         rm -rf "$TMPDIR"
         exit 1
     }
-    
+
     tar -xzf "$ARCHIVE"
-    
+
     local EXTRACTED_DIR="onnxruntime-linux-x64-gpu-${ONNX_VERSION}"
-    
+
     # Install headers
     log_info "Installing headers to /usr/local/include/onnxruntime/"
     sudo mkdir -p /usr/local/include/onnxruntime
     sudo cp -r "${EXTRACTED_DIR}"/include/* /usr/local/include/
-    
+
     # Install libraries
     log_info "Installing libraries to /usr/local/lib/"
     sudo cp "${EXTRACTED_DIR}"/lib/libonnxruntime*.so* /usr/local/lib/
-    
+
     # Update library cache
     sudo ldconfig
-    
+
     # Create pkg-config file (ONNX Runtime doesn't ship one)
     log_info "Creating pkg-config file..."
     sudo mkdir -p /usr/local/lib/pkgconfig
-    sudo tee /usr/local/lib/pkgconfig/onnxruntime.pc > /dev/null << EOF
+    sudo tee /usr/local/lib/pkgconfig/onnxruntime.pc >/dev/null <<EOF
 prefix=/usr/local
 exec_prefix=\${prefix}
 libdir=\${exec_prefix}/lib
@@ -244,11 +244,11 @@ Version: ${ONNX_VERSION}
 Libs: -L\${libdir} -lonnxruntime
 Cflags: -I\${includedir}
 EOF
-    
+
     # Create CMake config file
     log_info "Creating CMake config..."
     sudo mkdir -p /usr/local/share/cmake/onnxruntime
-    sudo tee /usr/local/share/cmake/onnxruntime/onnxruntimeConfig.cmake > /dev/null << 'EOF'
+    sudo tee /usr/local/share/cmake/onnxruntime/onnxruntimeConfig.cmake >/dev/null <<'EOF'
 # ONNXRuntime CMake Config
 # Usage: find_package(onnxruntime REQUIRED)
 #        target_link_libraries(mytarget onnxruntime::onnxruntime)
@@ -266,11 +266,11 @@ endif()
 
 set(onnxruntime_FOUND TRUE)
 EOF
-    
+
     # Cleanup
     cd /
     rm -rf "$TMPDIR"
-    
+
     log_info "ONNX Runtime ${ONNX_VERSION} installed successfully"
     log_info "  Headers: /usr/local/include/onnxruntime_c_api.h"
     log_info "  Library: /usr/local/lib/libonnxruntime.so"
@@ -281,7 +281,7 @@ EOF
 #------------------------------------------------------------------------------
 verify_installation() {
     log_info "Verifying installation..."
-    
+
     local ERRORS=0
 
     # Install the general YOLO26 ONNX weight bundled with the container when available.
@@ -295,7 +295,7 @@ verify_installation() {
     else
         log_warn "⚠ YOLO26n weight not found"
     fi
-    
+
     # Check jq
     if command -v jq &>/dev/null; then
         log_info "✓ jq: $(jq --version)"
@@ -303,7 +303,7 @@ verify_installation() {
         log_error "✗ jq not found"
         ((ERRORS++))
     fi
-    
+
     # Check bc
     if command -v bc &>/dev/null; then
         log_info "✓ bc: installed"
@@ -311,7 +311,7 @@ verify_installation() {
         log_error "✗ bc not found"
         ((ERRORS++))
     fi
-    
+
     # Check ONNX Runtime
     if [[ -f /usr/local/lib/libonnxruntime.so ]]; then
         log_info "✓ ONNX Runtime: /usr/local/lib/libonnxruntime.so"
@@ -329,16 +329,16 @@ verify_installation() {
     fi
 
     # Check training/export stack
-    if [[ -x "/opt/venvs/ultralytics/bin/python" ]] &&
-       "/opt/venvs/ultralytics/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+    if [[ -x "/opt/venvs/ultralytics/bin/python" ]] \
+        && "/opt/venvs/ultralytics/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
         log_info "✓ Training/export stack: container Ultralytics"
-    elif [[ -x "$PROJECT_DIR/.venv/bin/python" ]] &&
-         "$PROJECT_DIR/.venv/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
+    elif [[ -x "$PROJECT_DIR/.venv/bin/python" ]] \
+        && "$PROJECT_DIR/.venv/bin/python" -c 'import ultralytics, torch' >/dev/null 2>&1; then
         log_info "✓ Training/export stack: project Ultralytics"
     else
         log_warn "⚠ Training/export stack not installed"
     fi
-    
+
     # Check TensorRT
     if dpkg-query -W -f='${Status}' libnvinfer11 2>/dev/null | grep -q "ok installed"; then
         local TRT_VER=$(dpkg-query -W -f='${Version}' libnvinfer-lean11 2>/dev/null || dpkg-query -W -f='${Version}' libnvinfer11 2>/dev/null || echo "unknown")
@@ -346,7 +346,7 @@ verify_installation() {
     else
         log_warn "⚠ TensorRT not installed (optional for CUDA EP)"
     fi
-    
+
     # Check FFmpeg NVENC
     if timeout 10 ffmpeg -hide_banner -loglevel error \
         -f lavfi -i "nullsrc=s=256x256:d=1" \
@@ -355,7 +355,7 @@ verify_installation() {
     else
         log_warn "⚠ FFmpeg NVENC GPU encode test failed"
     fi
-    
+
     if [[ $ERRORS -eq 0 ]]; then
         log_info "All dependencies installed successfully!"
         return 0
@@ -372,17 +372,17 @@ main() {
     log_info "=========================================="
     log_info "VIDCOM Dependency Installation"
     log_info "=========================================="
-    
+
     install_jq
     install_bc
     install_ocr_stack
     install_training_stack
     install_tensorrt
     install_onnxruntime
-    
+
     echo ""
     verify_installation
-    
+
     echo ""
     log_info "Done! You can now build VIDCOM with 'make'"
 }

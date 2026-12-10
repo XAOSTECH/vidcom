@@ -17,7 +17,9 @@ Options:
 EOF
 }
 
-[[ $# -ge 4 ]] || { usage; exit 1; }
+[[ $# -ge 4 ]] || {
+    usage; exit 1
+}
 
 INPUT="$1"
 OUTPUT="$2"
@@ -34,23 +36,48 @@ USE_CPU=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --format) FORMAT="$2"; shift 2 ;;
-        --quality) CQ="$2"; shift 2 ;;
-        --preset) PRESET="$2"; shift 2 ;;
-        --focus) FOCUS="$2"; shift 2 ;;
-        --no-audio) NO_AUDIO=true; shift ;;
-        --cpu) USE_CPU=true; shift ;;
-        --help|-h) usage; exit 0 ;;
-        *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
+        --format)
+            FORMAT="$2"; shift 2
+            ;;
+        --quality)
+            CQ="$2"; shift 2
+            ;;
+        --preset)
+            PRESET="$2"; shift 2
+            ;;
+        --focus)
+            FOCUS="$2"; shift 2
+            ;;
+        --no-audio)
+            NO_AUDIO=true; shift
+            ;;
+        --cpu)
+            USE_CPU=true; shift
+            ;;
+        --help | -h)
+            usage; exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2; exit 1
+            ;;
     esac
 done
 
-[[ -f "$INPUT" ]] || { echo "Input file not found: $INPUT" >&2; exit 1; }
-case "$FORMAT" in vertical|horizontal|both) ;; *) echo "Invalid format: $FORMAT" >&2; exit 1 ;; esac
-case "$FOCUS" in centre|top|bottom|left|right) ;; *) echo "Invalid focus: $FOCUS" >&2; exit 1 ;; esac
+[[ -f "$INPUT" ]] || {
+    echo "Input file not found: $INPUT" >&2; exit 1
+}
+case "$FORMAT" in vertical | horizontal | both) ;; *)
+    echo "Invalid format: $FORMAT" >&2; exit 1
+    ;;
+esac
+case "$FOCUS" in centre | top | bottom | left | right) ;; *)
+    echo "Invalid focus: $FOCUS" >&2; exit 1
+    ;;
+esac
 
-if [[ "$DURATION" =~ ^[0-9]+([.][0-9]+)?$ ]] &&
-    awk -v duration="$DURATION" 'BEGIN { exit !(duration > 60) }'; then
+if [[ "$DURATION" =~ ^[0-9]+([.][0-9]+)?$ ]] \
+    && awk -v duration="$DURATION" 'BEGIN { exit !(duration > 60) }'; then
     echo "[WARN] Truncating Shorts segment to 60 seconds" >&2
     DURATION=60
 fi

@@ -62,10 +62,12 @@ case "${1:-}" in
         resolve_python "ultralytics,torch"
         ;;
     resolve)
-        [[ -n "${2:-}" ]] || { usage >&2; exit 1; }
+        [[ -n "${2:-}" ]] || {
+            usage >&2; exit 1
+        }
         resolve_python "$2"
         ;;
-    ""|-h|--help)
+    "" | -h | --help)
         usage
         ;;
     *)
