@@ -484,7 +484,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           RELEASE_THRESHOLD: ${{ github.event.inputs.release_threshold || '5' }}
-          NEW_RELEASE_THRESHOLD: ${{ github.event.inputs.new_release_threshold || '30' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: |
           echo "## 📦 Release Check" >> $GITHUB_STEP_SUMMARY
@@ -511,26 +510,9 @@ jobs:
           # Count commits since last release (for minimum threshold)
           COMMIT_COUNT=$(git log "${LATEST_TAG}..HEAD" --oneline "${EXCLUDE_CHORES[@]}" | wc -l)
           
-          # Cumulative count: commits since the PRIOR different version tag
-          # Re-releases move the tag to HEAD, resetting the above count.
-          # To accumulate across re-releases, find the tag before the current version.
-          LATEST_VERSION="${LATEST_TAG#v}"
-          PRIOR_TAG=$(git tag -l 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | \
-                      while read -r t; do
-                        v="${t#v}"
-                        [[ "$v" != "$LATEST_VERSION" ]] && echo "$t" && break
-                      done) || true
-          if [[ -n "$PRIOR_TAG" ]]; then
-            CUMULATIVE_COUNT=$(git log "${PRIOR_TAG}..HEAD" --oneline "${EXCLUDE_CHORES[@]}" | wc -l)
-          else
-            CUMULATIVE_COUNT=$COMMIT_COUNT
-          fi
-          
           echo "📊 Latest release: $LATEST_TAG" | tee -a $GITHUB_STEP_SUMMARY
           echo "📊 Commits since last release: $COMMIT_COUNT" | tee -a $GITHUB_STEP_SUMMARY
-          echo "📊 Cumulative commits since prior version (${PRIOR_TAG:-none}): $CUMULATIVE_COUNT" | tee -a $GITHUB_STEP_SUMMARY
           echo "🎯 Release threshold: $RELEASE_THRESHOLD" | tee -a $GITHUB_STEP_SUMMARY
-          echo "🎯 New release ceiling: $NEW_RELEASE_THRESHOLD" | tee -a $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
           if [[ $COMMIT_COUNT -ge $RELEASE_THRESHOLD ]]; then
@@ -542,7 +524,6 @@ jobs:
             echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
             echo "trigger_release=true" >> $GITHUB_OUTPUT
             echo "commit_count=$COMMIT_COUNT" >> $GITHUB_OUTPUT
-            echo "cumulative_count=$CUMULATIVE_COUNT" >> $GITHUB_OUTPUT
             echo "latest_tag=$LATEST_TAG" >> $GITHUB_OUTPUT
           else
             echo "ℹ️ Not enough changes - skipping release ($COMMIT_COUNT < $RELEASE_THRESHOLD)" | tee -a $GITHUB_STEP_SUMMARY
@@ -967,7 +948,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           RELEASE_THRESHOLD: ${{ github.event.inputs.release_threshold || '5' }}
-          NEW_RELEASE_THRESHOLD: ${{ github.event.inputs.new_release_threshold || '30' }}
         run: |
           set -euo pipefail
           latest_tag=$(gh api repos/${{ github.repository }}/releases/latest --jq '.tag_name' 2>/dev/null || \
@@ -983,21 +963,11 @@ jobs:
             --grep='^chore: update CHANGELOG'
             --grep='^chore(changelog):')
           commit_count=$(git log "${latest_tag}..HEAD" --oneline "${exclude_chores[@]}" | wc -l)
-          latest_version="${latest_tag#v}"
-          prior_tag=$(git tag -l 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | while read -r tag; do
-            [[ "${tag#v}" != "$latest_version" ]] && echo "$tag" && break
-          done) || true
-          if [[ -n "$prior_tag" ]]; then
-            cumulative_count=$(git log "${prior_tag}..HEAD" --oneline "${exclude_chores[@]}" | wc -l)
-          else
-            cumulative_count=$commit_count
-          fi
 
-          echo "post maintenance latest=$latest_tag commits=$commit_count cumulative=$cumulative_count" >> "$GITHUB_STEP_SUMMARY"
+          echo "post maintenance latest=$latest_tag commits=$commit_count" >> "$GITHUB_STEP_SUMMARY"
           if [[ $commit_count -ge $RELEASE_THRESHOLD ]]; then
             echo "trigger_release=true" >> "$GITHUB_OUTPUT"
             echo "commit_count=$commit_count" >> "$GITHUB_OUTPUT"
-            echo "cumulative_count=$cumulative_count" >> "$GITHUB_OUTPUT"
           else
             echo "trigger_release=false" >> "$GITHUB_OUTPUT"
           fi
@@ -1007,33 +977,16 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           NEW_RELEASE_THRESHOLD: ${{ github.event.inputs.new_release_threshold || '30' }}
-          CUMULATIVE_COUNT: ${{ steps.post_maintenance_release.outputs.cumulative_count }}
-          COMMIT_COUNT: ${{ steps.post_maintenance_release.outputs.commit_count }}
         run: |
-          current_version=$(gh api repos/${{ github.repository }}/releases/latest --jq '.tag_name' 2>/dev/null || \
-                            git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1)
-          current_version=${current_version#v}
-
-          if [[ "${{ github.event.inputs.normalize_version }}" != 'false' && "$current_version" =~ ^0\.0\.[0-9]+$ ]]; then
-            release_version="0.1.0"
-            release_type="new release"
-          elif [[ $CUMULATIVE_COUNT -ge $NEW_RELEASE_THRESHOLD ]]; then
-            IFS='.' read -r major minor patch <<< "$current_version"
-            release_version="${major}.${minor}.$(( patch + 1 ))"
-            release_type="new release"
-          else
-            release_version="$current_version"
-            release_type="re-release"
-          fi
-
           gh workflow run release.yml \
             --ref "${{ github.ref_name }}" \
-            -f version="$release_version" \
+            -f version=current \
+            -f new_release_threshold="$NEW_RELEASE_THRESHOLD" \
             -f normalize_version="${{ github.event.inputs.normalize_version || 'true' }}" \
             -f prerelease=false \
             -f draft=false
 
-          echo "Release workflow dispatched: v$release_version ($release_type)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Release workflow dispatched. The release planner will select a re-release or new patch from the latest release and cumulative count." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Cleanup stale branches
         id: cleanup_branches

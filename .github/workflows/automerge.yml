@@ -24,6 +24,7 @@ on:
 permissions:
   pull-requests: write
   contents: write
+  issues: write
   checks: read
   statuses: read
   actions: read
@@ -142,8 +143,19 @@ jobs:
               prNumbers = [context.payload.pull_request.number];
             }
             
-            const isBotAuthor = (login) =>
-              login === 'xaostech[bot]' || login === 'xaos-tech';
+            const isBotAuthor = (login) => {
+              const knownBotAuthors = new Set([
+                'xaostech[bot]',
+                'xaos-tech',
+                'copilot-swe-agent[bot]',
+                'github-agentic-autofix[bot]',
+                'github-actions[bot]',
+                'github-pages[bot]',
+                'github-pages-deploy-action[bot]',
+                'cloudflare-workers-and-pages[bot]',
+              ]);
+              return knownBotAuthors.has(login);
+            };
 
             if (prNumbers.length === 0) {
               core.info('No PR numbers found, scanning open PRs with automerge label or xaos[bot] author.');
@@ -155,7 +167,7 @@ jobs:
                   .filter(pr => pr.labels.some(l => l.name === 'automerge'))
                   .map(pr => pr.number);
                 const xaosPRs = allOpen.data
-                  .filter(pr => isXaosBot(pr.user && pr.user.login))
+                  .filter(pr => isBotAuthor(pr.user && pr.user.login))
                   .map(pr => pr.number);
                 prNumbers = [...new Set([...labeledPRs, ...xaosPRs])];
               } catch (error) {
@@ -221,6 +233,7 @@ jobs:
           private-key: ${{ secrets['XB_PK'] }}
       
       - name: Merge PR from workflow_run via API (safe privileged path)
+        id: merge_workflow_run
         if: needs.verify.outputs.should_merge == 'true'
         uses: actions/github-script@v9
         env:
@@ -246,6 +259,8 @@ jobs:
               author === 'dependabot[bot]' ||
               author === 'xaostech[bot]' ||
               author === 'xaos-tech' ||
+              author === 'copilot-swe-agent[bot]' ||
+              author === 'github-agentic-autofix[bot]' ||
               author === 'github-actions[bot]' ||
               author === 'github-pages[bot]' ||
               author === 'github-pages-deploy-action[bot]' ||
@@ -258,8 +273,10 @@ jobs:
                 sha: pr.data.head.sha,
                 merge_method: 'rebase',
               });
+              core.setOutput('merged_pr_numbers', JSON.stringify([prNumber]));
               core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
             } else {
+              core.setOutput('merged_pr_numbers', '[]');
               await github.rest.pulls.merge({
                 owner,
                 repo,
@@ -272,6 +289,7 @@ jobs:
               core.info(`✅ Merged human PR #${prNumber} via workflow_run artifact validation`);
             }
       - name: Merge PRs from manual/anglicise via API (safe path)
+        id: merge_manual
         if: needs.guard.outputs.should_merge == 'true'
         uses: actions/github-script@v9
         env:
@@ -281,6 +299,7 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const prNumbers = JSON.parse(process.env.PR_NUMBERS_MULTI || '[]');
+            const mergedPrNumbers = [];
             for (const raw of prNumbers) {
               const prNumber = parseInt(String(raw), 10);
               if (!Number.isInteger(prNumber)) continue;
@@ -290,6 +309,8 @@ jobs:
                 author === 'dependabot[bot]' ||
                 author === 'xaostech[bot]' ||
                 author === 'xaos-tech' ||
+                author === 'copilot-swe-agent[bot]' ||
+                author === 'github-agentic-autofix[bot]' ||
                 author === 'github-actions[bot]' ||
                 author === 'github-pages[bot]' ||
                 author === 'github-pages-deploy-action[bot]' ||
@@ -302,6 +323,7 @@ jobs:
                   sha: pr.data.head.sha,
                   merge_method: 'rebase',
                 });
+                mergedPrNumbers.push(prNumber);
                 core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
               } else {
                 await github.rest.pulls.merge({
@@ -315,5 +337,146 @@ jobs:
                 });
                 core.info(`✅ Merged human PR #${prNumber} via guarded manual path`);
               }
+            }
+            core.setOutput('merged_pr_numbers', JSON.stringify(mergedPrNumbers));
+
+      - name: Clean duplicate and older automated PRs
+        id: cleanup_duplicates
+        if: steps.merge_workflow_run.outputs.merged_pr_numbers || steps.merge_manual.outputs.merged_pr_numbers
+        uses: actions/github-script@v9
+        env:
+          MERGED_PR_NUMBERS: ${{ steps.merge_workflow_run.outputs.merged_pr_numbers || steps.merge_manual.outputs.merged_pr_numbers }}
+        with:
+          github-token: ${{ steps.app_token.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const mergedPrNumbers = JSON.parse(process.env.MERGED_PR_NUMBERS || '[]');
+
+            const automatedAuthors = new Set([
+              'dependabot[bot]',
+              'xaostech[bot]',
+              'xaos-tech',
+              'copilot-swe-agent[bot]',
+              'github-agentic-autofix[bot]',
+              'github-actions[bot]',
+              'github-pages[bot]',
+              'github-pages-deploy-action[bot]',
+              'cloudflare-workers-and-pages[bot]',
+            ]);
+
+            const normalizeTitle = (title) =>
+              String(title || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+            const branchFamily = (ref) => {
+              if (/^chore\/update-actions-/i.test(ref || '')) return 'update-actions';
+              if (/^chore\/sync-workflows-/i.test(ref || '')) return 'sync-workflows';
+              if (/^chore\/update-dependencies-/i.test(ref || '')) return 'update-dependencies';
+              if (/^chore\/update-submodules-/i.test(ref || '')) return 'update-submodules';
+              if (/^fix\/auto-remediate-/i.test(ref || '')) return 'auto-remediate';
+              if (/^fix\/copilot-autofix-/i.test(ref || '')) return 'copilot-autofix';
+              if (/^fix\/security-unpinned-/i.test(ref || '')) return 'security-unpinned';
+              if (/^fix\/security-unquoted-/i.test(ref || '')) return 'security-unquoted';
+              if (/^fix\/security-code-injection-/i.test(ref || '')) return 'security-code-injection';
+              if (/^security\/autofix-/i.test(ref || '')) return 'security-autofix';
+              if (/^anglicise\//i.test(ref || '')) return 'anglicise';
+              if (/^replace\//i.test(ref || '')) return 'replace';
+              if (/^humanise\//i.test(ref || '')) return 'humanise';
+              return '';
+            };
+
+            async function ensureStaleLabel() {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: 'stale' });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: 'stale',
+                  color: 'ededed',
+                  description: 'No recent activity or superseded by another pull request',
+                });
+              }
+            }
+
+            await ensureStaleLabel();
+
+            let failures = 0;
+            for (const raw of mergedPrNumbers) {
+              const mergedNumber = parseInt(String(raw), 10);
+              if (!Number.isInteger(mergedNumber)) continue;
+
+              let merged;
+              try {
+                merged = (await github.rest.pulls.get({
+                  owner,
+                  repo,
+                  pull_number: mergedNumber,
+                })).data;
+              } catch (error) {
+                core.warning(`Could not load merged PR #${mergedNumber}: ${error.message}`);
+                failures++;
+                continue;
+              }
+
+              const mergedAuthor = merged.user && merged.user.login;
+              if (!automatedAuthors.has(mergedAuthor)) continue;
+
+              const openPrs = await github.rest.pulls.list({
+                owner,
+                repo,
+                state: 'open',
+                base: merged.base.ref,
+                per_page: 100,
+              });
+
+              const mergedFamily = branchFamily(merged.head.ref);
+              const mergedTitle = normalizeTitle(merged.title);
+
+              for (const candidate of openPrs.data) {
+                if (candidate.number === mergedNumber) continue;
+
+                const candidateAuthor = candidate.user && candidate.user.login;
+                if (!automatedAuthors.has(candidateAuthor)) continue;
+
+                const sameHead = candidate.head.ref === merged.head.ref;
+                const sameTitle = mergedTitle && normalizeTitle(candidate.title) === mergedTitle;
+                const sameFamilyAndOlder =
+                  mergedFamily &&
+                  branchFamily(candidate.head.ref) === mergedFamily &&
+                  candidate.number < mergedNumber;
+
+                if (!sameHead && !sameTitle && !sameFamilyAndOlder) continue;
+
+                try {
+                  await github.rest.issues.addLabels({
+                    owner,
+                    repo,
+                    issue_number: candidate.number,
+                    labels: ['stale'],
+                  });
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: candidate.number,
+                    body: `This pull request was superseded by rebase-merging #${mergedNumber}. It is marked stale and closed as a duplicate.`,
+                  });
+                  await github.rest.issues.update({
+                    owner,
+                    repo,
+                    issue_number: candidate.number,
+                    state: 'closed',
+                    state_reason: 'duplicate',
+                  });
+                  core.info(`Closed stale duplicate PR #${candidate.number} after rebase-merging #${mergedNumber}`);
+                } catch (error) {
+                  failures++;
+                  core.warning(`Could not close stale duplicate PR #${candidate.number}: ${error.message}`);
+                }
+              }
+            }
+
+            if (failures > 0) {
+              core.setFailed(`Duplicate PR cleanup completed with ${failures} failure(s)`);
             }
 

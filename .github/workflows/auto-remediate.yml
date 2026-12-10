@@ -4,17 +4,17 @@
 name: Auto-Remediate
 
 # Gate + remediate design:
-# 1. gate job: on workflow_run, only proceeds when BOTH CodeQL and Bash-Lint
-#    have completed on the same commit. Avoids acting on partial data.
+# 1. gate job: Bash-Lint completion proceeds immediately; CodeQL completion
+#    waits for Bash-Lint on the same commit so CodeQL data is complete.
 # 2. 90s sleep: CodeQL results take ~90s to reach the alerts API after the
 #    workflow marks complete; without this delay, 0 alerts are returned.
 # 3. shfmt + ShellCheck diff-patches: deterministic safe fixes.
-# 4. GitHub Models advisory: per-alert context read from the file; concise
-#    fix hints land in the PR/issue body for human review.
+# 4. CodeQL alert data is summarised deterministically; no model is used
+#    to generate or apply ShellCheck patches.
 
 on:
   workflow_run:
-    workflows: ["CodeQL", "Bash Linting with Auto-Fix Suggestions"]
+    workflows: ["CodeQL", "Bash Linting with ShellCheck"]
     types: [completed]
     branches: [main, master]
   schedule:
@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   gate:
-    name: Verify both scans completed
+    name: Gate auto-remediation
     runs-on: ubuntu-latest
     outputs:
       proceed: ${{ steps.check.outputs.proceed }}
@@ -55,13 +55,24 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [[ "${{ github.event.workflow_run.conclusion }}" != "success" ]]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "Workflow run did not complete successfully – skipping"
+            exit 0
+          fi
           SHA="${{ github.event.workflow_run.head_sha }}"
           THIS="${{ github.event.workflow.name }}"
-          if [[ "$THIS" == "CodeQL" ]]; then
-            PEER="Bash Linting with Auto-Fix Suggestions"
-          else
-            PEER="CodeQL"
+          if [[ "$THIS" == "Bash Linting with ShellCheck" ]]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "Bash-Lint completed successfully on $SHA"
+            exit 0
           fi
+          if [[ "$THIS" != "CodeQL" ]]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "Unexpected workflow trigger: $THIS"
+            exit 0
+          fi
+          PEER="Bash Linting with ShellCheck"
           DONE=$(gh run list \
             --workflow "$PEER" --status success --limit 10 \
             --json headSha \
@@ -111,7 +122,38 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck shfmt jq
+          sudo apt-get install -y shellcheck jq curl
+          set -euo pipefail
+          # Ubuntu apt repositories do not provide shfmt, so install the official release and verify it.
+          case "$(uname -m)" in
+            x86_64) SHFMT_ARCH=amd64 ;;
+            aarch64) SHFMT_ARCH=arm64 ;;
+            i386|i686) SHFMT_ARCH=386 ;;
+            armv7l) SHFMT_ARCH=arm ;;
+            *) echo "::error::Unsupported shfmt architecture: $(uname -m)"; exit 1 ;;
+          esac
+          SHFMT_RELEASE_JSON=$(gh api repos/mvdan/sh/releases/latest)
+          SHFMT_RELEASE=$(jq -r '.tag_name' <<<"$SHFMT_RELEASE_JSON")
+          SHFMT_ASSET="shfmt_${SHFMT_RELEASE}_linux_${SHFMT_ARCH}"
+          SHFMT_DIGEST=$(jq -r --arg asset "$SHFMT_ASSET" '.assets[] | select(.name == $asset) | .digest' <<<"$SHFMT_RELEASE_JSON")
+          [[ "$SHFMT_ASSET" =~ ^shfmt_v[0-9]+\.[0-9]+\.[0-9]+_linux_([A-Za-z0-9]+)$ ]] || {
+            echo "::error::Could not resolve an official shfmt release asset"
+            exit 1
+          }
+          [[ "$SHFMT_DIGEST" =~ ^sha256:[A-Fa-f0-9]{64}$ ]] || {
+            echo "::error::No SHA-256 digest returned for $SHFMT_ASSET"
+            exit 1
+          }
+          curl -fsSL "https://github.com/mvdan/sh/releases/download/${SHFMT_RELEASE}/${SHFMT_ASSET}" -o /tmp/shfmt
+          ACTUAL_DIGEST="sha256:$(sha256sum /tmp/shfmt | cut -d' ' -f1)"
+          if [[ "$ACTUAL_DIGEST" != "${SHFMT_DIGEST,,}" ]]; then
+            echo "::error::SHA-256 mismatch for $SHFMT_ASSET"
+            exit 1
+          fi
+          sudo install -m 0755 /tmp/shfmt /usr/local/bin/shfmt
+          shfmt --version
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Apply ShellCheck diff-patches
         id: shellcheck
@@ -205,40 +247,14 @@ jobs:
           echo "fixed=$FIXED" >> "$GITHUB_OUTPUT"
           echo "Pattern fixes: $FIXED"
 
-      - name: Build alert summary with per-alert AI hints
+      - name: Build deterministic alert summary
         id: ai_hints
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ALERT_LIST=$(jq -r '.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – \(.message)"' \
             /tmp/alerts.json 2>/dev/null | head -20 || true)
           echo "alert_list<<EOF" >> "$GITHUB_OUTPUT"
           echo "$ALERT_LIST" >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
-
-          if [[ -n "$ALERT_LIST" ]]; then
-            # Include file context for the first few alerts
-            CTX=""
-            while IFS= read -r alert; do
-              FILE=$(echo "$alert" | jq -r '.file')
-              LINE=$(echo "$alert" | jq -r '.line')
-              RULE=$(echo "$alert" | jq -r '.rule')
-              [[ ! -f "$FILE" ]] && continue
-              SNIP=$(sed -n "$((LINE > 3 ? LINE-3 : 1)),$((LINE+5))p" "$FILE" 2>/dev/null | head -10 | sed 's/^/    /')
-              CTX="$CTX\nRule: $RULE at $FILE:$LINE\n$SNIP"
-            done < <(jq -c '.[] | select(.line != null)' /tmp/alerts.json 2>/dev/null | head -5)
-
-            PROMPT="GitHub Actions security expert. For each alert give a ONE-LINE fix. Include env: wrapping for script-injection.\n$ALERT_LIST\nContext:\n$CTX"
-            AI_RESP=$(curl -fsSL -X POST \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Content-Type: application/json" \
-              "https://models.inference.ai.azure.com/chat/completions" \
-              -d "$(jq -n --arg p "$PROMPT" '{ model:"gpt-4o-mini", max_tokens:500, temperature:0.1, messages:[{role:"user",content:$p}]}')" \
-              2>/dev/null | jq -r '.choices[0].message.content // "Review manually."' || echo "Models unavailable.")
-            echo "hints<<EOF" >> "$GITHUB_OUTPUT"
-            echo "$AI_RESP" >> "$GITHUB_OUTPUT"
-            echo "EOF" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Check for changes
         id: changes
@@ -250,7 +266,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           ALERT_LIST: ${{ steps.ai_hints.outputs.alert_list }}
-          AI_HINTS: ${{ steps.ai_hints.outputs.hints }}
           REPO: ${{ github.repository }}
         run: |
           BRANCH="fix/auto-remediate-$(date -u +%Y%m%d-%H%M%S)"
@@ -273,14 +288,13 @@ jobs:
             git push origin --delete "$BRANCH" 2>/dev/null || true
             exit 0
           fi
-          printf 'Automated fixes applied\n\nShellCheck patches: %s file(s) (%s issues)\nshfmt style: %s file(s)\nCodeQL patterns: %s\nOpen alerts: %s\n\n%s\n\nAI hints:\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
+          printf 'Automated fixes applied\n\nShellCheck patches: %s file(s) (%s issues)\nshfmt style: %s file(s)\nCodeQL patterns: %s\nOpen alerts: %s\n\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
             "${{ steps.shellcheck.outputs.patched }}" \
             "${{ steps.shellcheck.outputs.total }}" \
             "${{ steps.shfmt.outputs.formatted }}" \
             "${{ steps.codeql_fixes.outputs.fixed }}" \
             "${{ steps.alerts.outputs.count }}" \
             "$ALERT_LIST" \
-            "$AI_HINTS" \
             "$REPO" > /tmp/pr_body.md
           PR_URL=$(gh pr create \
             --repo "${{ github.repository }}" \
@@ -300,12 +314,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           ALERT_LIST: ${{ steps.ai_hints.outputs.alert_list }}
-          AI_HINTS: ${{ steps.ai_hints.outputs.hints }}
           REPO: ${{ github.repository }}
         run: |
           gh label create "security-review" --color "#e11d48" --description "Security alerts requiring manual review" --force 2>/dev/null || true
-          printf 'Open alerts for manual review\n\n%s\n\nAI hints:\n%s\n\nTip: Enable Copilot Autofix in Settings > Security > Code scanning for inline AI-generated fixes.\n\nhttps://github.com/%s/security/code-scanning\n' \
-            "$ALERT_LIST" "$AI_HINTS" "$REPO" > /tmp/issue_body.md
+          printf 'Open alerts for manual review\n\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
+            "$ALERT_LIST" "$REPO" > /tmp/issue_body.md
 
           ISSUE_NUMBER=$(gh issue list --state open --label "security-review" \
             --search '"Security Alerts Require Manual Review" in:title' \

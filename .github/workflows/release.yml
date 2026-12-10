@@ -98,9 +98,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version – leave blank to autoincrement; use current to rerelease; also the target version when fix_release is checked'
+        description: 'Version – leave blank or use current for automatic same-version/new-version planning; also the target version for consolidation or fix_release'
         required: false
         type: string
+      force_new_release:
+        description: 'Force a new patch before the cumulative release ceiling is reached'
+        required: false
+        type: boolean
+        default: false
+      new_release_threshold:
+        description: 'Cumulative commits since the prior version before creating a new patch'
+        required: false
+        type: number
+        default: 30
       prerelease:
         description: 'Mark as pre-release'
         required: false
@@ -182,62 +192,133 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
         run: |
+          set -euo pipefail
+
           if [[ "${{ github.event_name }}" == "push" ]]; then
             # Extract version from tag (remove 'v' prefix)
             VERSION="${GITHUB_REF#refs/tags/v}"
             TAG_NAME="${GITHUB_REF#refs/tags/}"
           else
-            # Manual dispatch - use input or auto-detect next patch
-            VERSION="${{ github.event.inputs.version }}"
-            # Sanitise typos: trim spaces, replace commas with dots, strip repeated 'v' prefix.
-            VERSION="${VERSION// /}"
-            VERSION="${VERSION//,/.}"
-            VERSION="${VERSION#v}"; VERSION="${VERSION#v}"
-            if [[ -z "$VERSION" ]]; then
-              # Fetch tag name and release title in one API call for rich diagnostics.
-              _REL_JSON=$(gh api repos/${{ github.repository }}/releases/latest 2>/dev/null || echo '{}')
-              _LATEST_TAG=$(echo "$_REL_JSON" | jq -r '.tag_name // ""' 2>/dev/null || echo "")
-              _LATEST_TITLE=$(echo "$_REL_JSON" | jq -r '.name // ""' 2>/dev/null || echo "")
-              LATEST="${_LATEST_TAG#v}"
-              echo "🔍 Latest release: tag='${_LATEST_TAG:-none}' title='${_LATEST_TITLE:-none}'"
+            REQUESTED_VERSION="${{ github.event.inputs.version }}"
+            REQUESTED_VERSION="${REQUESTED_VERSION// /}"
+            REQUESTED_VERSION="${REQUESTED_VERSION//,/.}"
+            if [[ "$REQUESTED_VERSION" != "current" ]]; then
+              REQUESTED_VERSION="${REQUESTED_VERSION#v}"; REQUESTED_VERSION="${REQUESTED_VERSION#v}"
+            fi
 
-              # When the tag is not semver (e.g. 'Main', 'latest'), try to extract the version from the release title before giving up.
-              if [[ ! "$LATEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-                echo "⚠️ Tag '${_LATEST_TAG}' is not semver – checking release title '${_LATEST_TITLE}' for version..."
-                _TITLE_VER=$(echo "$_LATEST_TITLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+)?' | head -1 || echo "")
-                if [[ -n "$_TITLE_VER" ]]; then
-                  echo "✅ Found version in release title: ${_TITLE_VER}"
-                  LATEST="$_TITLE_VER"
-                else
-                  _GIT_TAG=$(git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1 || echo "")
-                  echo "⚠️ No semver in title – falling back to latest v* git tag: ${_GIT_TAG:-none}"
-                  LATEST="${_GIT_TAG#v}"
-                fi
+            NEW_RELEASE_THRESHOLD="${{ github.event.inputs.new_release_threshold || '30' }}"
+            _REL_JSON=$(gh api repos/${{ github.repository }}/releases/latest 2>/dev/null || echo '{}')
+            _LATEST_TAG=$(echo "$_REL_JSON" | jq -r '.tag_name // ""' 2>/dev/null || echo "")
+            _LATEST_TITLE=$(echo "$_REL_JSON" | jq -r '.name // ""' 2>/dev/null || echo "")
+
+            CURRENT_VERSION="${_LATEST_TAG#v}"
+            if [[ ! "$CURRENT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?$ ]]; then
+              CURRENT_VERSION=$(printf '%s\n' "$_LATEST_TITLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?' | head -1 || echo "")
+            fi
+            if [[ -z "$CURRENT_VERSION" ]]; then
+              FALLBACK_TAG=$(git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1 || echo "")
+              CURRENT_VERSION="${FALLBACK_TAG#v}"
+              [[ -n "$FALLBACK_TAG" ]] && _LATEST_TAG="$FALLBACK_TAG"
+            fi
+
+            if [[ -z "$CURRENT_VERSION" ]]; then
+              VERSION="$REQUESTED_VERSION"
+              if [[ -z "$VERSION" || "$VERSION" == "current" ]]; then
+                VERSION="0.1.0"
+              fi
+              TAG_NAME="v${VERSION}"
+              echo "🌱 No prior release found – planning initial release ${TAG_NAME}"
+              echo "release_type=new" >> "$GITHUB_OUTPUT"
+            else
+              CURRENT_TAG="v${CURRENT_VERSION}"
+              EXCLUDE_CHORES=(--invert-grep
+                --grep='^chore: update git tree visualisation'
+                --grep='^chore(tree-viz):'
+                --grep='^chore: update CHANGELOG'
+                --grep='^chore(changelog):')
+
+              if [[ -z "$(git tag -l "$CURRENT_TAG")" && -n "$(git tag -l "$_LATEST_TAG")" ]]; then
+                CURRENT_TAG="$_LATEST_TAG"
               fi
 
-              if [[ "$LATEST" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
-                MAJOR=${BASH_REMATCH[1]}
-                MINOR=${BASH_REMATCH[2]}
-                PATCH=${BASH_REMATCH[3]}
-                # Normalise v0.0.x → v0.1.0 (standard semver starting point)
-                if [[ "${{ github.event.inputs.normalize_version }}" != 'false' && "$MAJOR" -eq 0 && "$MINOR" -eq 0 ]]; then
-                  VERSION="0.1.0"
-                  echo "📐 Normalising v${LATEST} → v${VERSION} (standard semver convention)"
+              COMMIT_COUNT=0
+              CUMULATIVE_COUNT=0
+              PRIOR_TAG=""
+              if [[ -n "$(git tag -l "$CURRENT_TAG")" ]]; then
+                COMMIT_COUNT=$(git log "${CURRENT_TAG}..HEAD" --oneline "${EXCLUDE_CHORES[@]}" | wc -l)
+
+                while IFS= read -r candidate; do
+                  [[ "$candidate" == "$CURRENT_TAG" ]] && continue
+                  if gh release view "$candidate" &>/dev/null 2>&1; then
+                    PRIOR_TAG="$candidate"
+                    break
+                  fi
+                done < <(git tag -l 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc')
+
+                if [[ -n "$PRIOR_TAG" ]]; then
+                  CUMULATIVE_COUNT=$(git log "${PRIOR_TAG}..HEAD" --oneline "${EXCLUDE_CHORES[@]}" | wc -l)
                 else
-                  VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
-                  echo "🔢 Auto-detected next version: ${VERSION} (resolved from tag='${_LATEST_TAG}' → '${LATEST}')"
+                  CUMULATIVE_COUNT=$COMMIT_COUNT
                 fi
               else
-                # No prior releases or parseable git tags – bootstrap at v0.1.0.
-                VERSION="0.1.0"
-                echo "🌱 No prior releases found – starting at v${VERSION}"
+                echo "::warning::Latest release tag ${CURRENT_TAG} is not available in the checkout; cumulative counting is unavailable"
               fi
+
+              echo "📊 Latest release: ${CURRENT_TAG}"
+              echo "📊 Commits since latest release: ${COMMIT_COUNT}"
+              echo "📊 Cumulative commits since prior version (${PRIOR_TAG:-none}): ${CUMULATIVE_COUNT}"
+              echo "🎯 New release threshold: ${NEW_RELEASE_THRESHOLD}"
+
+              NEED_NEW_VERSION="false"
+              if [[ "${{ github.event.inputs.force_new_release }}" == 'true' ]]; then
+                NEED_NEW_VERSION="true"
+                echo "🚀 Explicit force_new_release override selected"
+              elif [[ "${{ github.event.inputs.normalize_version }}" != 'false' && "$CURRENT_VERSION" =~ ^0\.0\.[0-9]+$ ]]; then
+                NEED_NEW_VERSION="true"
+              elif [[ "$CUMULATIVE_COUNT" -ge "$NEW_RELEASE_THRESHOLD" ]]; then
+                NEED_NEW_VERSION="true"
+              fi
+
+              IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT_VERSION%%-*}"
+              if [[ "${{ github.event.inputs.normalize_version }}" != 'false' && "$CURRENT_VERSION" =~ ^0\.0\.[0-9]+$ ]]; then
+                NEXT_VERSION="0.1.0"
+              else
+                NEXT_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+              fi
+
+              if [[ "${{ github.event.inputs.consolidate }}" == 'true' ]]; then
+                if [[ -z "$REQUESTED_VERSION" || "$REQUESTED_VERSION" == "current" ]]; then
+                  echo "::error::version is required when consolidate is checked"
+                  exit 1
+                fi
+                VERSION="$REQUESTED_VERSION"
+                RELEASE_TYPE="consolidation"
+              elif [[ "$NEED_NEW_VERSION" == "true" ]]; then
+                if [[ -n "$REQUESTED_VERSION" && "$REQUESTED_VERSION" != "current" ]]; then
+                  VERSION="$REQUESTED_VERSION"
+                else
+                  VERSION="$NEXT_VERSION"
+                fi
+                RELEASE_TYPE="new"
+              else
+                VERSION="$CURRENT_VERSION"
+                RELEASE_TYPE="re-release"
+                if [[ -n "$REQUESTED_VERSION" && "$REQUESTED_VERSION" != "current" && "$REQUESTED_VERSION" != "$CURRENT_VERSION" ]]; then
+                  echo "↩️ Requested v${REQUESTED_VERSION} is below the cumulative release ceiling; targeting v${CURRENT_VERSION} for re-release"
+                fi
+              fi
+
+              TAG_NAME="v${VERSION}"
+              echo "release_type=${RELEASE_TYPE}" >> "$GITHUB_OUTPUT"
+              echo "commit_count=${COMMIT_COUNT}" >> "$GITHUB_OUTPUT"
+              echo "cumulative_count=${CUMULATIVE_COUNT}" >> "$GITHUB_OUTPUT"
+              echo "prior_tag=${PRIOR_TAG}" >> "$GITHUB_OUTPUT"
+              echo "📦 Planned ${RELEASE_TYPE}: ${TAG_NAME}"
             fi
-            TAG_NAME="v${VERSION}"
           fi
-          
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "📦 Release version: ${VERSION}"
           echo "🏷️ Tag: ${TAG_NAME}"
 

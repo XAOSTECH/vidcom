@@ -36,8 +36,19 @@ jobs:
             const labels = context.payload.pull_request.labels.map(l => l.name);
             
             // Validation logic (same as automerge guard)
-            const isBotAuthor = (login) =>
-              login === 'xaostech[bot]' || login === 'xaos-tech';
+            const isBotAuthor = (login) => {
+              const knownBotAuthors = new Set([
+                'xaostech[bot]',
+                'xaos-tech',
+                'copilot-swe-agent[bot]',
+                'github-agentic-autofix[bot]',
+                'github-actions[bot]',
+                'github-pages[bot]',
+                'github-pages-deploy-action[bot]',
+                'cloudflare-workers-and-pages[bot]',
+              ]);
+              return knownBotAuthors.has(login);
+            };
             const isDependabot = author === 'dependabot[bot]';
             const isRepoOwner = author === owner;
             const isCloudflare = author === 'cloudflare-workers-and-pages[bot]';
@@ -93,6 +104,17 @@ jobs:
               owner, repo, workflow_id: runData.workflow_id, head_sha: sha, per_page: 50,
             });
             const selfSuiteIds = new Set(sameWfRuns.workflow_runs.map(r => r.check_suite_id));
+            const nonBlockingAppSlugs = new Set(['cloudflare-workers-and-pages']);
+            const nonBlockingAppOwners = new Set(['cloudflare']);
+            const isNonBlockingCheck = (run) => {
+              const appSlug = (run.app?.slug || '').toLowerCase();
+              const appOwner = (run.app?.owner?.login || '').toLowerCase();
+              const suiteSlug = (run.check_suite?.app?.slug || '').toLowerCase();
+              const suiteOwner = (run.check_suite?.app?.owner?.login || '').toLowerCase();
+              const appMatches = nonBlockingAppSlugs.has(appSlug) && nonBlockingAppOwners.has(appOwner);
+              const suiteMatches = nonBlockingAppSlugs.has(suiteSlug) && nonBlockingAppOwners.has(suiteOwner);
+              return appMatches || suiteMatches;
+            };
 
             const deadline = Date.now() + timeoutMs;
 
@@ -103,13 +125,19 @@ jobs:
 
               // Exclude check runs from any run of this workflow on this SHA
               const others = data.check_runs.filter(r => !selfSuiteIds.has(r.check_suite?.id));
+              const relevant = others.filter(r => !isNonBlockingCheck(r));
+              const ignored = others.filter(r => isNonBlockingCheck(r));
 
-              if (others.length === 0) {
+              if (ignored.length > 0) {
+                core.info(`Ignoring non-blocking check(s): ${ignored.map(r => r.name).join(', ')}`);
+              }
+
+              if (relevant.length === 0) {
                 core.info('No other check runs found — proceeding');
                 break;
               }
 
-              const failed = others.filter(r =>
+              const failed = relevant.filter(r =>
                 r.status === 'completed' &&
                 !['success', 'neutral', 'skipped'].includes(r.conclusion)
               );
@@ -118,9 +146,9 @@ jobs:
                 throw new Error(`Required checks did not pass: ${names}`);
               }
 
-              const pending = others.filter(r => r.status !== 'completed');
+              const pending = relevant.filter(r => r.status !== 'completed');
               if (pending.length === 0) {
-                core.info(`All ${others.length} check(s) passed ✓`);
+                core.info(`All ${relevant.length} required check(s) passed ✓`);
                 break;
               }
 

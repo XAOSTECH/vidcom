@@ -71,8 +71,7 @@ jobs:
           # GitHub Actions is detected from tracked workflow files.
           if want_file '(^|/)\.github/workflows/.*\.ya?ml$'; then add_lang actions; fi
 
-          # Source languages come from GitHub's repository languages API. This
-          # avoids false C/C++ matches from submodule gitlinks and build metadata.
+          # Source languages come from GitHub's repository languages API. This avoids false C/C++ matches from submodule gitlinks and build metadata.
           repo_languages="$(gh api "repos/$GITHUB_REPOSITORY/languages" --jq 'keys[]' 2>/dev/null || true)"
           if [[ -n "$repo_languages" ]]; then
             while IFS= read -r repo_language; do
@@ -413,8 +412,7 @@ jobs:
           BRANCH_NAME="chore/update-actions-$(date -u +%Y%m%d-%H%M%S)"
           git checkout -b "$BRANCH_NAME"
           git add .github/workflows/
-          git commit -S -m "chore(workflows): update source-resolved action dependencies" \
-            -m "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          git commit -S -m "chore(workflows): update source-resolved action dependencies"
           git push origin "$BRANCH_NAME"
           gh label create dependencies --description "Dependency update" --color "0075CA" 2>/dev/null || true
           gh label create automerge --description "Automatically merge this PR" --color "3BEF67" 2>/dev/null || true

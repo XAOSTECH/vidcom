@@ -6,7 +6,7 @@ on:
       - Automerge
       - Auto-Remediate
       - Bash Linting
-      - Bash Linting with Auto-Fix Suggestions
+      - Bash Linting with ShellCheck
       - British English Spelling Check
       - CodeQL
       - Dependabot Auto-Label
