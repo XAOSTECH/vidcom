@@ -185,6 +185,23 @@ jobs:
               return 0
             fi
 
+            if [[ -n "$COPILOT_AGENT_TOKEN" ]]; then
+              jq -n \
+                '{assignees:["copilot-swe-agent[bot]"]}' \
+                > "/tmp/code-scanning-assignment-${number}.json"
+              if GH_TOKEN="$COPILOT_AGENT_TOKEN" gh api \
+                --method PATCH \
+                "repos/$REPO/code-scanning/alerts/$number" \
+                --input "/tmp/code-scanning-assignment-${number}.json" >/dev/null 2>/tmp/agentic-autofix-error; then
+                echo "Assigned code-scanning alert #$number to copilot-swe-agent[bot] for agentic Autofix"
+                SWE=$((SWE + 1))
+                return 0
+              else
+                echo "::warning::Agentic Autofix assignment failed for alert #$number: $(cat /tmp/agentic-autofix-error)"
+                echo "::notice::Enable Agentic Autofix for this repository or organization, and use a fine-grained PAT or GitHub App user-to-server token."
+              fi
+            fi
+
             local issue_title="Copilot SWE: fix CodeQL alert #${number} - ${rule}"
             local existing_issue
             existing_issue=$(gh issue list --repo "$REPO" --state open \
