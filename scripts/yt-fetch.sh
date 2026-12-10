@@ -14,8 +14,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-log_info()  { echo -e "${GREEN}[INFO]${NC} $*" >&2; }
-log_warn()  { echo -e "${YELLOW}[WARN]${NC} $*" >&2; }
+log_info() { echo -e "${GREEN}[INFO]${NC} $*" >&2; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $*" >&2; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
 usage() {
@@ -48,7 +48,7 @@ POSITIONAL=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --api-key-file)
-            API_KEY="$(tr -d '[:space:]' < "$2")"
+            API_KEY="$(tr -d '[:space:]' <"$2")"
             shift 2
             ;;
         --oauth-profile)
@@ -59,7 +59,7 @@ while [[ $# -gt 0 ]]; do
             METHOD="$2"
             shift 2
             ;;
-        --help|-h)
+        --help | -h)
             usage
             exit 0
             ;;
@@ -73,7 +73,7 @@ done
 init_db() {
     mkdir -p "$(dirname "$PROCESSED_DB")"
     if [[ ! -f "$PROCESSED_DB" ]]; then
-        printf 'VIDEO_ID|STATUS|PROCESSED_AT|OUTPUT_FILE|UPLOAD_ID\n' > "$PROCESSED_DB"
+        printf 'VIDEO_ID|STATUS|PROCESSED_AT|OUTPUT_FILE|UPLOAD_ID\n' >"$PROCESSED_DB"
     fi
 }
 
@@ -81,7 +81,7 @@ mark() {
     init_db
     local video_id="$1" status="$2" output_file="${3:-}" upload_id="${4:-}"
     sed -i "/^${video_id}|/d" "$PROCESSED_DB"
-    printf '%s|%s|%s|%s|%s\n' "$video_id" "$status" "$(date -Iseconds)" "$output_file" "$upload_id" >> "$PROCESSED_DB"
+    printf '%s|%s|%s|%s|%s\n' "$video_id" "$status" "$(date -Iseconds)" "$output_file" "$upload_id" >>"$PROCESSED_DB"
 }
 
 api_key_required() {
@@ -102,10 +102,10 @@ api_get() {
 
 category_id() {
     case "${1,,}" in
-        gaming|games) echo 20 ;;
+        gaming | games) echo 20 ;;
         entertainment) echo 24 ;;
-        people|people-and-blogs) echo 22 ;;
-        science|technology) echo 28 ;;
+        people | people-and-blogs) echo 22 ;;
+        science | technology) echo 28 ;;
         *) echo "$1" ;;
     esac
 }
@@ -114,8 +114,8 @@ list_playlist() {
     api_key_required
     local playlist_id="$1" limit="${2:-50}" page_token=""
     local total=0
-    while (( total < limit )); do
-        local page_size=$(( limit - total < 50 ? limit - total : 50 ))
+    while ((total < limit)); do
+        local page_size=$((limit - total < 50 ? limit - total : 50))
         local url="${YOUTUBE_API_BASE}/youtube/v3/playlistItems"
         local response
         response=$(curl -fsS --get "$url" \
@@ -139,8 +139,8 @@ find_playlist() {
         --data-urlencode "part=snippet" \
         --data-urlencode "type=playlist" \
         --data-urlencode "q=$name" \
-        --data-urlencode "maxResults=$limit" |
-        jq -c '.items[] | {playlistId:.id.playlistId,title:.snippet.title,channelTitle:.snippet.channelTitle,description:.snippet.description}'
+        --data-urlencode "maxResults=$limit" \
+        | jq -c '.items[] | {playlistId:.id.playlistId,title:.snippet.title,channelTitle:.snippet.channelTitle,description:.snippet.description}'
 }
 
 channel_videos() {
@@ -153,8 +153,8 @@ channel_videos() {
         --data-urlencode "type=video" \
         --data-urlencode "eventType=completed" \
         --data-urlencode "order=date" \
-        --data-urlencode "maxResults=$limit" |
-        jq -c '.items[] | {videoId:.id.videoId,title:.snippet.title,publishedAt:.snippet.publishedAt}'
+        --data-urlencode "maxResults=$limit" \
+        | jq -c '.items[] | {videoId:.id.videoId,title:.snippet.title,publishedAt:.snippet.publishedAt}'
 }
 
 category_videos() {
@@ -168,8 +168,8 @@ category_videos() {
         --data-urlencode "videoCategoryId=$category_id_value" \
         --data-urlencode "eventType=completed" \
         --data-urlencode "order=date" \
-        --data-urlencode "maxResults=$limit" |
-        jq -c '.items[] | {videoId:.id.videoId,title:.snippet.title,publishedAt:.snippet.publishedAt}'
+        --data-urlencode "maxResults=$limit" \
+        | jq -c '.items[] | {videoId:.id.videoId,title:.snippet.title,publishedAt:.snippet.publishedAt}'
 }
 
 video_info() {
@@ -177,8 +177,8 @@ video_info() {
     curl -fsS --get "${YOUTUBE_API_BASE}/youtube/v3/videos" \
         --data-urlencode "key=$API_KEY" \
         --data-urlencode "part=snippet,contentDetails,status,statistics" \
-        --data-urlencode "id=$1" |
-        jq -e '.items[0]'
+        --data-urlencode "id=$1" \
+        | jq -e '.items[0]'
 }
 
 import_local() {
@@ -208,7 +208,9 @@ download_video() {
         log_error "Use: --method yt-dlp only for your own explicitly authorised videos"
         return 2
     }
-    command -v yt-dlp >/dev/null || { log_error "yt-dlp is not installed"; return 1; }
+    command -v yt-dlp >/dev/null || {
+        log_error "yt-dlp is not installed"; return 1
+    }
     local video_id="$1" output_dir="${2:-$OUTPUT_DIR}"
     mkdir -p "$output_dir"
     local output_file="$output_dir/$video_id.mp4"
@@ -232,8 +234,8 @@ open_studio() {
     local url="https://studio.youtube.com"
     [[ -n "$channel_id" && "$channel_id" != "-" ]] && url="https://studio.youtube.com/channel/$channel_id/videos"
     mkdir -p "$PROJECT_DIR/.browser-data-$profile"
-    "$SCRIPT_DIR/setup-chromium.sh" oauth "--url=$url" --profile="$profile" 2>/dev/null ||
-        log_error "Unable to launch Chromium; run setup-chromium.sh install"
+    "$SCRIPT_DIR/setup-chromium.sh" oauth "--url=$url" --profile="$profile" 2>/dev/null \
+        || log_error "Unable to launch Chromium; run setup-chromium.sh install"
 }
 
 show_status() {
@@ -246,19 +248,57 @@ COMMAND="${POSITIONAL[0]:-}"
 set -- "${POSITIONAL[@]:1}"
 
 case "$COMMAND" in
-    list-playlist) [[ $# -ge 1 ]] || { usage; exit 1; }; list_playlist "$1" "${2:-50}" ;;
-    find-playlist) [[ $# -ge 1 ]] || { usage; exit 1; }; find_playlist "$1" "${2:-10}" ;;
-    channel-videos) [[ $# -ge 1 ]] || { usage; exit 1; }; channel_videos "$1" "${2:-50}" ;;
-    category-videos) [[ $# -ge 1 ]] || { usage; exit 1; }; category_videos "$1" "${2:-50}" ;;
-    video-info) [[ $# -ge 1 ]] || { usage; exit 1; }; video_info "$1" ;;
-    import-local) [[ $# -ge 1 ]] || { usage; exit 1; }; import_local "$1" "${2:-$OUTPUT_DIR}" ;;
-    download) [[ $# -ge 1 ]] || { usage; exit 1; }; download_video "$1" "${2:-$OUTPUT_DIR}" ;;
+    list-playlist)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        list_playlist "$1" "${2:-50}"
+        ;;
+    find-playlist)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        find_playlist "$1" "${2:-10}"
+        ;;
+    channel-videos)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        channel_videos "$1" "${2:-50}"
+        ;;
+    category-videos)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        category_videos "$1" "${2:-50}"
+        ;;
+    video-info)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        video_info "$1"
+        ;;
+    import-local)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        import_local "$1" "${2:-$OUTPUT_DIR}"
+        ;;
+    download)
+        [[ $# -ge 1 ]] || {
+            usage; exit 1
+        }
+        download_video "$1" "${2:-$OUTPUT_DIR}"
+        ;;
     studio) open_studio "${1:-}" "${2:-studio}" ;;
     status) show_status ;;
     reset)
         init_db
         sed -i "/^${1:-}/d" "$PROCESSED_DB"
         ;;
-    ""|--help|-h) usage ;;
-    *) log_error "Unknown command: $COMMAND"; usage; exit 1 ;;
+    "" | --help | -h) usage ;;
+    *)
+        log_error "Unknown command: $COMMAND"
+        usage; exit 1
+        ;;
 esac

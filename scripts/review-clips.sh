@@ -23,7 +23,9 @@ Commands:
 EOF
 }
 
-command -v sqlite3 >/dev/null || { echo "sqlite3 is required" >&2; exit 1; }
+command -v sqlite3 >/dev/null || {
+    echo "sqlite3 is required" >&2; exit 1
+}
 mkdir -p "$(dirname "$DB")"
 
 init_db() {
@@ -90,16 +92,36 @@ case "$COMMAND" in
         EVENT_TYPE=""
         while [[ $# -gt 0 ]]; do
             case "$1" in
-                --source) SOURCE="$2"; shift 2 ;;
-                --clip) CLIP="$2"; shift 2 ;;
-                --game) GAME="$2"; shift 2 ;;
-                --category) CATEGORY="$2"; shift 2 ;;
-                --confidence) CONFIDENCE="$2"; shift 2 ;;
-                --model) MODEL="$2"; shift 2 ;;
-                --source-start) SOURCE_START="$2"; shift 2 ;;
-                --source-end) SOURCE_END="$2"; shift 2 ;;
-                --event) EVENT_TYPE="$2"; shift 2 ;;
-                *) echo "Unknown option: $1" >&2; exit 1 ;;
+                --source)
+                    SOURCE="$2"; shift 2
+                    ;;
+                --clip)
+                    CLIP="$2"; shift 2
+                    ;;
+                --game)
+                    GAME="$2"; shift 2
+                    ;;
+                --category)
+                    CATEGORY="$2"; shift 2
+                    ;;
+                --confidence)
+                    CONFIDENCE="$2"; shift 2
+                    ;;
+                --model)
+                    MODEL="$2"; shift 2
+                    ;;
+                --source-start)
+                    SOURCE_START="$2"; shift 2
+                    ;;
+                --source-end)
+                    SOURCE_END="$2"; shift 2
+                    ;;
+                --event)
+                    EVENT_TYPE="$2"; shift 2
+                    ;;
+                *)
+                    echo "Unknown option: $1" >&2; exit 1
+                    ;;
             esac
         done
         [[ -n "$SOURCE" && -n "$CLIP" && -n "$GAME" && -n "$CATEGORY" && -n "$CONFIDENCE" ]] || {
@@ -125,11 +147,13 @@ case "$COMMAND" in
             sqlite3 -header -column "$DB" "SELECT id,game,category,event_type,source_start,source_end,confidence,status,clip_file,notes FROM clips WHERE status='$STATUS' ORDER BY id;"
         fi
         ;;
-    confirm|reject)
+    confirm | reject)
         ID="${1:-}"
         shift || true
         NOTES="${*:-}"
-        [[ "$ID" =~ ^[0-9]+$ ]] || { echo "A numeric clip ID is required" >&2; exit 1; }
+        [[ "$ID" =~ ^[0-9]+$ ]] || {
+            echo "A numeric clip ID is required" >&2; exit 1
+        }
         STATUS="confirmed"
         [[ "$COMMAND" == "reject" ]] && STATUS="rejected"
         NOTES_SQL=$(sql_quote "$NOTES")
@@ -142,30 +166,30 @@ case "$COMMAND" in
         local_json="$DATASET/review-${STATUS}.jsonl"
         WHERE=""
         [[ "$STATUS" == "all" ]] || WHERE="WHERE status='$STATUS'"
-        sqlite3 -separator '|' "$DB" "SELECT id,source_file,clip_file,game,category,confidence,model_path,COALESCE(source_start,''),COALESCE(source_end,''),event_type,status,notes FROM clips $WHERE ORDER BY id;" |
-        while IFS='|' read -r id source clip game category confidence model source_start source_end event status notes; do
-            jq -nc \
-                --argjson id "$id" \
-                --arg source "$source" \
-                --arg clip "$clip" \
-                --arg game "$game" \
-                --arg category "$category" \
-                --argjson confidence "$confidence" \
-                --arg model "$model" \
-                --arg source_start "$source_start" \
-                --arg source_end "$source_end" \
-                --arg event "$event" \
-                --arg status "$status" \
-                --arg notes "$notes" \
-                '{id:$id,source_file:$source,clip_file:$clip,game:$game,category:$category,confidence:$confidence,model_path:$model,source_start:(if $source_start == "" then null else ($source_start|tonumber) end),source_end:(if $source_end == "" then null else ($source_end|tonumber) end),event_type:$event,status:$status,notes:$notes}'
-        done > "$local_json"
+        sqlite3 -separator '|' "$DB" "SELECT id,source_file,clip_file,game,category,confidence,model_path,COALESCE(source_start,''),COALESCE(source_end,''),event_type,status,notes FROM clips $WHERE ORDER BY id;" \
+            | while IFS='|' read -r id source clip game category confidence model source_start source_end event status notes; do
+                jq -nc \
+                    --argjson id "$id" \
+                    --arg source "$source" \
+                    --arg clip "$clip" \
+                    --arg game "$game" \
+                    --arg category "$category" \
+                    --argjson confidence "$confidence" \
+                    --arg model "$model" \
+                    --arg source_start "$source_start" \
+                    --arg source_end "$source_end" \
+                    --arg event "$event" \
+                    --arg status "$status" \
+                    --arg notes "$notes" \
+                    '{id:$id,source_file:$source,clip_file:$clip,game:$game,category:$category,confidence:$confidence,model_path:$model,source_start:(if $source_start == "" then null else ($source_start|tonumber) end),source_end:(if $source_end == "" then null else ($source_end|tonumber) end),event_type:$event,status:$status,notes:$notes}'
+            done >"$local_json"
         echo "$local_json"
         ;;
     status)
         sqlite3 -header -column "$DB" \
             "SELECT status,count(*) AS count FROM clips GROUP BY status ORDER BY status;"
         ;;
-    ""|--help|-h|help)
+    "" | --help | -h | help)
         usage
         ;;
     *)

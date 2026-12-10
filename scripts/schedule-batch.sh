@@ -27,15 +27,19 @@ case "$COMMAND" in
         crontab -l 2>/dev/null | grep 'VIDCOM_SCHEDULED=' || true
         ;;
     remove)
-        crontab -l 2>/dev/null |
-            grep -v 'VIDCOM_SCHEDULED=' |
-            crontab -
+        crontab -l 2>/dev/null \
+            | grep -v 'VIDCOM_SCHEDULED=' \
+            | crontab -
         ;;
     install)
-        [[ $# -ge 3 ]] || { usage >&2; exit 1; }
+        [[ $# -ge 3 ]] || {
+            usage >&2; exit 1
+        }
         CRON="$1"
         shift
-        [[ "$1" == "--" ]] || { usage >&2; exit 1; }
+        [[ "$1" == "--" ]] || {
+            usage >&2; exit 1
+        }
         shift
         if [[ " $* " != *" --require-confirmation "* ]]; then
             echo "Scheduled runs must include --require-confirmation" >&2
@@ -48,7 +52,7 @@ case "$COMMAND" in
         echo "Scheduled VIDCOM batch:"
         echo "$ENTRY"
         ;;
-    ""|--help|-h)
+    "" | --help | -h)
         usage
         ;;
     *)

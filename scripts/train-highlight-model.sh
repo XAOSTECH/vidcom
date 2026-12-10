@@ -90,7 +90,7 @@ while [[ $# -gt 0 ]]; do
             BASE_MODEL="$2"
             shift 2
             ;;
-        --help|-h)
+        --help | -h)
             head -40 "$0" | tail -30
             exit 0
             ;;
@@ -105,7 +105,7 @@ done
 if [[ $EXPORT_ONLY -eq 0 && -z "$DATA_YAML" ]]; then
     log_error "Missing --data <path/to/data.yaml>"
     log_info "Data YAML format:"
-    cat << 'EOF'
+    cat <<'EOF'
     # data.yaml example
     path: /path/to/dataset
     train: images/train
@@ -129,7 +129,7 @@ check_python() {
         log_error "Python 3 not found. Please install Python 3.10+"
         exit 1
     fi
-    
+
     PYTHON_VERSION=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
     log_info "Python version: $PYTHON_VERSION"
 }
@@ -161,9 +161,9 @@ train_model() {
     log_info "  Batch size:  $BATCH_SIZE"
     log_info "  Image size:  $IMG_SIZE"
     log_info "  Device:      cuda:$DEVICE"
-    
+
     mkdir -p "$OUTPUT_DIR"
-    
+
     # Build training command
     TRAIN_ARGS=(
         "detect" "train"
@@ -186,19 +186,19 @@ train_model() {
     if [[ $RESUME -eq 1 ]]; then
         TRAIN_ARGS+=("resume=True")
     fi
-    
+
     log_info "Running: $YOLO_BIN ${TRAIN_ARGS[*]}"
     echo
-    
+
     "$YOLO_BIN" "${TRAIN_ARGS[@]}"
-    
+
     log_info "Training complete!"
 }
 
 # Export to ONNX
 export_model() {
     log_info "Exporting model to ONNX..."
-    
+
     # Find best.pt
     BEST_PT="${OUTPUT_DIR}/highlight_detector/weights/best.pt"
     if [[ ! -f "$BEST_PT" ]]; then
@@ -211,9 +211,9 @@ export_model() {
             exit 1
         fi
     fi
-    
+
     log_info "Exporting: $BEST_PT"
-    
+
     # Export to ONNX with optimisations
     EXPORT_ARGS=(
         "export"
@@ -225,16 +225,16 @@ export_model() {
         "dynamic=False"
         "half=False"
     )
-    
+
     log_info "Running: $YOLO_BIN ${EXPORT_ARGS[*]}"
     "$YOLO_BIN" "${EXPORT_ARGS[@]}"
-    
+
     # Find and copy ONNX file
     EXPORTED_ONNX="${BEST_PT%.pt}.onnx"
     if [[ -f "$EXPORTED_ONNX" ]]; then
         cp "$EXPORTED_ONNX" "$FINAL_MODEL"
         log_info "Model exported to: $FINAL_MODEL"
-        
+
         # Show model info
         MODEL_SIZE=$(du -h "$FINAL_MODEL" | cut -f1)
         log_info "Model size: $MODEL_SIZE"
@@ -247,8 +247,8 @@ export_model() {
 # Validate exported model
 validate_model() {
     log_info "Validating ONNX model..."
-    
-    "$PYTHON_BIN" << EOF
+
+    "$PYTHON_BIN" <<EOF
 import onnxruntime as ort
 import numpy as np
 
@@ -299,18 +299,18 @@ main() {
     log_info "====================================="
     log_info "VIDCOM Highlight Model Training"
     log_info "====================================="
-    
+
     check_python
     setup_ultralytics
-    
+
     if [[ $EXPORT_ONLY -eq 0 ]]; then
         train_model
     fi
-    
+
     export_model
     validate_model
     print_classes
-    
+
     log_info "====================================="
     log_info "Training pipeline complete!"
     log_info "Model ready at: $FINAL_MODEL"

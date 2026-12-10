@@ -23,7 +23,9 @@ CHROMIUM_URL="https://storage.googleapis.com/chrome-for-testing-public/${CHROMIU
 
 log() { echo "[chromium] $*"; }
 warn() { echo "[chromium] WARNING: $*" >&2; }
-die() { echo "[chromium] ERROR: $*" >&2; exit 1; }
+die() {
+    echo "[chromium] ERROR: $*" >&2; exit 1
+}
 
 usage() {
     cat <<EOF
@@ -69,7 +71,7 @@ clear_profile_locks() {
         "$USER_DATA_DIR/SingletonSocket"
         "$USER_DATA_DIR/SingletonCookie"
     )
-    
+
     local found_locks=false
     for lock in "${lock_files[@]}"; do
         # Use -L to detect symlinks (locks are symlinks, often broken after container restart)
@@ -78,11 +80,11 @@ clear_profile_locks() {
             break
         fi
     done
-    
+
     if [[ "$found_locks" == "false" ]]; then
         return 0
     fi
-    
+
     # Detect container/devcontainer environment where locks are always stale after restart (no persistent Chrome process survives container rebuild)
     local in_container=false
     if [[ -f /.dockerenv ]] \
@@ -93,7 +95,7 @@ clear_profile_locks() {
         || [[ -f /run/.containerenv ]]; then
         in_container=true
     fi
-    
+
     if [[ "$force" == "true" ]] || [[ "$in_container" == "true" ]]; then
         log "Clearing stale profile locks..."
         for lock in "${lock_files[@]}"; do
@@ -120,13 +122,13 @@ clear_profile_locks() {
 setup_chrome_preferences() {
     local prefs_dir="$USER_DATA_DIR/Default"
     local prefs_file="$prefs_dir/Preferences"
-    
+
     mkdir -p "$prefs_dir"
-    
+
     # Only create if doesn't exist (don't overwrite user customizations)
     if [[ ! -f "$prefs_file" ]]; then
         log "Initialising Chrome preferences for VIDCOM..."
-        cat > "$prefs_file" << PREFS_EOF
+        cat >"$prefs_file" <<PREFS_EOF
 {
   "credentials_enable_service": false,
   "credentials_enable_autosignin": false,
@@ -237,11 +239,11 @@ setup_chrome_preferences() {
 }
 PREFS_EOF
     fi
-    
+
     # Set up bookmarks for quick access
     local bookmarks_file="$prefs_dir/Bookmarks"
     if [[ ! -f "$bookmarks_file" ]]; then
-        cat > "$bookmarks_file" << 'BOOKMARKS_EOF'
+        cat >"$bookmarks_file" <<'BOOKMARKS_EOF'
 {
    "checksum": "vidcom_default",
    "roots": {
@@ -285,15 +287,15 @@ BOOKMARKS_EOF
 
 cmd_clean() {
     log "Cleaning browser session data..."
-    
+
     if [[ ! -d "$USER_DATA_DIR" ]]; then
         log "No browser data directory found."
         return 0
     fi
-    
+
     # Remove lock files
     clear_profile_locks "true"
-    
+
     # Remove crash reports and temp data (keeps logins/cookies)
     local clean_dirs=(
         "$USER_DATA_DIR/BrowserMetrics"
@@ -303,14 +305,14 @@ cmd_clean() {
         "$USER_DATA_DIR/GrShaderCache"
         "$USER_DATA_DIR/GPUCache"
     )
-    
+
     for dir in "${clean_dirs[@]}"; do
         if [[ -d "$dir" ]]; then
             rm -rf "$dir"
             log "  Removed: $(basename "$dir")/"
         fi
     done
-    
+
     log "Clean complete. Login data preserved."
     log ""
     log "TIP: To fully reset the browser profile, run:"
@@ -324,7 +326,7 @@ get_chromium_path() {
         "$CHROMIUM_DIR/chrome-linux/chrome"
         "$CHROMIUM_DIR"/*/chrome
     )
-    
+
     for candidate in "${candidates[@]}"; do
         # Handle glob expansion
         for path in $candidate; do
@@ -334,7 +336,7 @@ get_chromium_path() {
             fi
         done
     done
-    
+
     # Fall back to system chromium
     if command -v chromium-browser &>/dev/null; then
         echo "chromium-browser"
@@ -349,10 +351,10 @@ get_chromium_path() {
 
 cmd_status() {
     log "Chromium Status:"
-    
+
     local chrome_path
     chrome_path=$(get_chromium_path)
-    
+
     if [[ -n "$chrome_path" ]]; then
         log "  Binary: $chrome_path"
         if [[ -x "$chrome_path" ]]; then
@@ -363,7 +365,7 @@ cmd_status() {
     else
         log "  Binary: NOT INSTALLED"
     fi
-    
+
     if [[ -d "$USER_DATA_DIR" ]]; then
         local size
         size=$(du -sh "$USER_DATA_DIR" 2>/dev/null | cut -f1)
@@ -371,7 +373,7 @@ cmd_status() {
     else
         log "  User data: not created yet"
     fi
-    
+
     if [[ -n "${DISPLAY:-}" ]]; then
         log "  Display: $DISPLAY"
     else
@@ -381,33 +383,33 @@ cmd_status() {
 
 cmd_install() {
     log "Installing Chromium for Testing v${CHROMIUM_VERSION}..."
-    
+
     # Check if already installed
     if [[ -x "$CHROMIUM_DIR/chrome-linux64/chrome" ]]; then
         log "Chromium already installed at $CHROMIUM_DIR"
         cmd_status
         return 0
     fi
-    
+
     # Create directory
     mkdir -p "$CHROMIUM_DIR"
-    
+
     # Ensure unzip is available (small dep, easier than finding tar.xz builds)
     if ! command -v unzip &>/dev/null; then
         log "Installing unzip..."
         sudo apt-get update -qq && sudo apt-get install -y -qq unzip || die "Failed to install unzip"
     fi
-    
+
     # Download
     local zip_file="$CHROMIUM_DIR/chrome.zip"
     log "Downloading from $CHROMIUM_URL..."
     curl -fSL --progress-bar "$CHROMIUM_URL" -o "$zip_file" || die "Download failed"
-    
+
     # Extract
     log "Extracting..."
     unzip -q "$zip_file" -d "$CHROMIUM_DIR" || die "Extract failed"
     rm -f "$zip_file"
-    
+
     # Find and normalise the chrome binary location
     # Different builds have different directory structures
     local chrome_path=""
@@ -423,7 +425,7 @@ cmd_install() {
     if [[ ! -x "$chrome_path" ]]; then
         die "Installation failed - chrome binary not found"
     fi
-    
+
     # Install dependencies (Chromium needs these)
     log "Checking dependencies..."
     sudo apt-get update -qq
@@ -432,26 +434,26 @@ cmd_install() {
         libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
         libxfixes3 libxrandr2 libgbm1 libasound2 \
         libpango-1.0-0 libcairo2 2>/dev/null || warn "Some deps may be missing"
-    
+
     log "Chromium installed successfully!"
     cmd_status
 }
 
 cmd_uninstall() {
     log "Removing Chromium..."
-    
+
     if [[ -d "$CHROMIUM_DIR" ]]; then
         rm -rf "$CHROMIUM_DIR"
         log "Removed $CHROMIUM_DIR"
     fi
-    
+
     read -p "Also remove browser user data? [y/N] " -n 1 -r
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         rm -rf "$USER_DATA_DIR"
         log "Removed $USER_DATA_DIR"
     fi
-    
+
     log "Done"
 }
 
@@ -459,40 +461,40 @@ cmd_launch() {
     local url="${1:-}"
     local headless="${HEADLESS:-false}"
     local force="${FORCE:-false}"
-    
+
     local chrome_path
     chrome_path=$(get_chromium_path)
-    
+
     if [[ -z "$chrome_path" ]]; then
         die "Chromium not installed. Run: $0 install"
     fi
-    
+
     # Create user data dir and initialise preferences
     mkdir -p "$USER_DATA_DIR"
-    
+
     # Fix permissions: .config must be writable for Chrome crashpad handler
     if [[ -d "$HOME/.config" ]]; then
         sudo chmod 755 "$HOME/.config" 2>/dev/null || true
         sudo chown -R "$(whoami):$(id -gn)" "$HOME/.config/google-chrome-for-testing" 2>/dev/null || true
     fi
-    
+
     # Fix ownership if Chrome was previously run as root
     if [[ -d "$USER_DATA_DIR" ]] && [[ ! -O "$USER_DATA_DIR" ]]; then
         log "Fixing browser data ownership..."
         sudo chown -R $(id -u):$(id -g) "$USER_DATA_DIR"
     fi
-    
+
     setup_chrome_preferences
-    
+
     # Clear stale locks if --force or in container
     if ! clear_profile_locks "$force"; then
         die "Profile locked. Try: $0 launch --force"
     fi
-    
+
     # Detect display server (prefer Wayland if available)
     local display_type="x11"
     local display_info=""
-    
+
     if [[ -n "${WAYLAND_DISPLAY:-}" ]] || [[ -S "${XDG_RUNTIME_DIR:-/run/user/1000}/wayland-0" ]]; then
         display_type="wayland"
         display_info="${WAYLAND_DISPLAY:-wayland-0}"
@@ -503,7 +505,7 @@ cmd_launch() {
         warn "No display detected. Trying Wayland anyway..."
         display_type="wayland"
     fi
-    
+
     # Build args - optimised for container/devcontainer environments
     local args=(
         "--user-data-dir=$USER_DATA_DIR"
@@ -523,7 +525,7 @@ cmd_launch() {
         # Suppress D-Bus errors (no system bus in containers)
         "--disable-dbus"
     )
-    
+
     # Display server specific args
     if [[ "$display_type" == "wayland" ]]; then
         args+=(
@@ -535,26 +537,26 @@ cmd_launch() {
     else
         export DISPLAY="${DISPLAY:-:0}"
     fi
-    
+
     if [[ "$headless" == "true" ]]; then
         args+=("--headless=new")
     fi
-    
+
     if [[ -n "$url" ]]; then
         args+=("$url")
     fi
-    
+
     log "Launching Chromium..."
     log "  Display: $display_type ($display_info)"
     log "  Profile: $USER_DATA_DIR"
     [[ -n "$url" ]] && log "  URL: $url"
-    
+
     "$chrome_path" "${args[@]}" 2>/dev/null &
 }
 
 cmd_oauth() {
     local url="${1:-}"
-    
+
     if [[ -z "$url" ]]; then
         # Check if we have a pending OAuth URL
         local oauth_file="$HOME/.config/vidcom/oauth_url.txt"
@@ -565,7 +567,7 @@ cmd_oauth() {
             die "No URL provided. Usage: $0 oauth --url=<oauth_url>"
         fi
     fi
-    
+
     log "Opening OAuth URL in Chromium..."
     cmd_launch "$url"
 }
@@ -573,23 +575,23 @@ cmd_oauth() {
 cmd_dashboard() {
     local port="${DASHBOARD_PORT:-8765}"
     local url="http://localhost:$port"
-    
+
     log "Opening dashboard at $url"
     cmd_launch "$url"
 }
 
 cmd_headless() {
     log "Testing headless mode..."
-    
+
     local chrome_path
     chrome_path=$(get_chromium_path)
-    
+
     if [[ -z "$chrome_path" ]]; then
         die "Chromium not installed"
     fi
-    
+
     mkdir -p "$USER_DATA_DIR"
-    
+
     # Quick headless test
     local output
     output=$("$chrome_path" \
@@ -597,7 +599,7 @@ cmd_headless() {
         --disable-gpu \
         --user-data-dir="$USER_DATA_DIR" \
         --dump-dom "data:text/html,<h1>VIDCOM Headless Test</h1>" 2>/dev/null)
-    
+
     if echo "$output" | grep -q "VIDCOM Headless Test"; then
         log "✓ Headless mode working"
         return 0
@@ -622,10 +624,12 @@ while [[ $# -gt 0 ]]; do
         --display=*) DISPLAY_OPT="${1#*=}" ;;
         --url=*) URL_OPT="${1#*=}" ;;
         --headless) HEADLESS="true" ;;
-        --force|-f) FORCE="true" ;;
+        --force | -f) FORCE="true" ;;
         --profile=*) PROFILE="${1#*=}" ;;
-        --help|-h) usage; exit 0 ;;
-        *) URL_OPT="$1" ;;  # Assume it's a URL
+        --help | -h)
+            usage; exit 0
+            ;;
+        *) URL_OPT="$1" ;; # Assume it's a URL
     esac
     shift
 done
@@ -641,14 +645,14 @@ fi
 
 # Dispatch command
 case "$CMD" in
-    install)    cmd_install ;;
-    uninstall)  cmd_uninstall ;;
-    launch)     cmd_launch "$URL_OPT" ;;
-    headless)   cmd_headless ;;
-    oauth)      cmd_oauth "$URL_OPT" ;;
-    dashboard)  cmd_dashboard ;;
-    status)     cmd_status ;;
-    clean)      cmd_clean ;;
-    --help|-h)  usage ;;
-    *)          die "Unknown command: $CMD" ;;
+    install) cmd_install ;;
+    uninstall) cmd_uninstall ;;
+    launch) cmd_launch "$URL_OPT" ;;
+    headless) cmd_headless ;;
+    oauth) cmd_oauth "$URL_OPT" ;;
+    dashboard) cmd_dashboard ;;
+    status) cmd_status ;;
+    clean) cmd_clean ;;
+    --help | -h) usage ;;
+    *) die "Unknown command: $CMD" ;;
 esac

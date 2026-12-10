@@ -51,11 +51,11 @@ INPUT_PATH=""
 # Game-specific ROI regions (x:y:w:h as fractions)
 # These crop to the kill feed/notification areas
 declare -A GAME_ROI
-GAME_ROI[fortnite]="0.7:0.0:0.3:0.35"      # Top-right
-GAME_ROI[valorant]="0.35:0.4:0.3:0.2"      # Centre
-GAME_ROI[csgo2]="0.6:0.0:0.4:0.3"          # Top-right
-GAME_ROI[overwatch]="0.35:0.35:0.3:0.3"    # Centre
-GAME_ROI[apex]="0.6:0.0:0.4:0.35"          # Top-right
+GAME_ROI[fortnite]="0.7:0.0:0.3:0.35"   # Top-right
+GAME_ROI[valorant]="0.35:0.4:0.3:0.2"   # Centre
+GAME_ROI[csgo2]="0.6:0.0:0.4:0.3"       # Top-right
+GAME_ROI[overwatch]="0.35:0.35:0.3:0.3" # Centre
+GAME_ROI[apex]="0.6:0.0:0.4:0.35"       # Top-right
 
 usage() {
     head -25 "$0" | tail -22
@@ -101,7 +101,7 @@ while [[ $# -gt 0 ]]; do
             SKIP_EXISTING=1
             shift
             ;;
-        --help|-h)
+        --help | -h)
             usage
             ;;
         -*)
@@ -140,17 +140,17 @@ build_filter() {
     local width="$1"
     local height="$2"
     local filters=""
-    
+
     # Apply ROI crop if requested
     if [[ $CROP_ROI -eq 1 && -n "$GAME" && -n "${GAME_ROI[$GAME]}" ]]; then
-        IFS=':' read -r rx ry rw rh <<< "${GAME_ROI[$GAME]}"
+        IFS=':' read -r rx ry rw rh <<<"${GAME_ROI[$GAME]}"
         local cx=$(echo "$rx * $width" | bc | cut -d. -f1)
         local cy=$(echo "$ry * $height" | bc | cut -d. -f1)
         local cw=$(echo "$rw * $width" | bc | cut -d. -f1)
         local ch=$(echo "$rh * $height" | bc | cut -d. -f1)
         filters="crop=${cw}:${ch}:${cx}:${cy}"
     fi
-    
+
     # Apply resize
     if [[ -n "$RESIZE" ]]; then
         if [[ -n "$filters" ]]; then
@@ -158,7 +158,7 @@ build_filter() {
         fi
         filters+="scale=${RESIZE}:force_original_aspect_ratio=decrease"
     fi
-    
+
     echo "$filters"
 }
 
@@ -168,7 +168,7 @@ extract_video() {
     local video_name=$(basename "${video%.*}")
     local game_dir="${GAME:-unknown}"
     local out_dir="${OUTPUT_DIR}/images/train/${game_dir}/${video_name}"
-    
+
     # Check if already processed
     if [[ $SKIP_EXISTING -eq 1 && -d "$out_dir" ]]; then
         local existing_count=$(find "$out_dir" -name "*.${FORMAT}" 2>/dev/null | wc -l)
@@ -177,59 +177,59 @@ extract_video() {
             return 0
         fi
     fi
-    
+
     mkdir -p "$out_dir"
-    
+
     # Get video dimensions
     local info=$(get_video_info "$video")
     local width=$(echo "$info" | cut -d',' -f1)
     local height=$(echo "$info" | cut -d',' -f2)
     local duration=$(echo "$info" | cut -d',' -f3)
-    
+
     log_step "Processing: $video"
     log_info "  Resolution: ${width}x${height}"
     log_info "  Duration: ${duration}s"
     log_info "  Output: $out_dir"
-    
+
     # Build FFmpeg command
     local filter=$(build_filter "$width" "$height")
     local ffmpeg_args="-i \"$video\" -vf \"fps=${FPS}"
-    
+
     if [[ -n "$filter" ]]; then
         ffmpeg_args+=",${filter}"
     fi
-    
+
     ffmpeg_args+="\" -qscale:v 2"
-    
+
     if [[ "$FORMAT" == "jpg" ]]; then
-        ffmpeg_args+=" -q:v $((100-QUALITY))"
+        ffmpeg_args+=" -q:v $((100 - QUALITY))"
     fi
-    
+
     # Handle timestamps file
     if [[ -n "$TIMESTAMPS_FILE" && -f "$TIMESTAMPS_FILE" ]]; then
         local segment=1
         while IFS=',' read -r start_time end_time || [[ -n "$start_time" ]]; do
             # Skip comments and empty lines
             [[ "$start_time" =~ ^#.*$ || -z "$start_time" ]] && continue
-            
+
             local seg_out="${out_dir}/seg${segment}_%06d.${FORMAT}"
             local seg_args="-ss $start_time -to $end_time $ffmpeg_args"
-            
+
             log_info "  Segment $segment: ${start_time}s - ${end_time}s"
             eval "ffmpeg -y -loglevel warning $seg_args \"$seg_out\""
-            
+
             ((segment++))
-        done < "$TIMESTAMPS_FILE"
+        done <"$TIMESTAMPS_FILE"
     else
         # Extract all frames
         local out_pattern="${out_dir}/frame_%06d.${FORMAT}"
         eval "ffmpeg -y -loglevel warning $ffmpeg_args \"$out_pattern\""
     fi
-    
+
     # Count extracted frames
     local count=$(find "$out_dir" -name "*.${FORMAT}" | wc -l)
     log_info "  Extracted: $count frames"
-    
+
     # Create labels directory structure
     local labels_dir="${OUTPUT_DIR}/labels/train/${game_dir}/${video_name}"
     mkdir -p "$labels_dir"
@@ -241,13 +241,13 @@ process_input() {
         extract_video "$INPUT_PATH"
     elif [[ -d "$INPUT_PATH" ]]; then
         log_info "Processing directory: $INPUT_PATH"
-        
+
         local count=0
         while IFS= read -r -d '' video; do
             extract_video "$video"
             ((count++))
         done < <(find "$INPUT_PATH" -type f \( -name "*.mp4" -o -name "*.mkv" -o -name "*.avi" -o -name "*.mov" -o -name "*.webm" \) -print0 | sort -z)
-        
+
         log_info "Processed $count videos"
     else
         log_error "Input not found: $INPUT_PATH"
@@ -258,10 +258,10 @@ process_input() {
 # Create data.yaml for training
 create_data_yaml() {
     local yaml_path="${OUTPUT_DIR}/data.yaml"
-    
+
     log_step "Creating data.yaml..."
-    
-    cat > "$yaml_path" << EOF
+
+    cat >"$yaml_path" <<EOF
 # VIDCOM Highlight Detection Dataset
 # Generated by collect-training-data.sh
 # $(date)
@@ -289,7 +289,7 @@ names:
 # clutch     - 1vX clutch situation indicator
 # action     - General high-action moment
 EOF
-    
+
     log_info "Created: $yaml_path"
 }
 
@@ -343,7 +343,7 @@ main() {
     log_info "====================================="
     log_info "VIDCOM Training Data Collection"
     log_info "====================================="
-    
+
     if [[ -n "$GAME" ]]; then
         log_info "Game: $GAME"
         if [[ $CROP_ROI -eq 1 ]]; then
@@ -354,9 +354,9 @@ main() {
     log_info "FPS: $FPS"
     log_info "Format: $FORMAT (quality: $QUALITY)"
     echo
-    
+
     mkdir -p "$OUTPUT_DIR"
-    
+
     process_input
     create_data_yaml
     count_frames

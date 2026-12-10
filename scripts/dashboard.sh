@@ -23,10 +23,10 @@ log() { echo "[dashboard] $*"; }
 setup_dashboard() {
     mkdir -p "$DASHBOARD_DIR"
     mkdir -p "$DATA_DIR"
-    
+
     # Create status file if not exists
     if [[ ! -f "$DATA_DIR/status.json" ]]; then
-        cat > "$DATA_DIR/status.json" <<'EOF'
+        cat >"$DATA_DIR/status.json" <<'EOF'
 {
   "status": "idle",
   "current_task": null,
@@ -37,9 +37,9 @@ setup_dashboard() {
 }
 EOF
     fi
-    
+
     # Create main HTML dashboard
-    cat > "$DASHBOARD_DIR/index.html" <<'HTMLEOF'
+    cat >"$DASHBOARD_DIR/index.html" <<'HTMLEOF'
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -306,8 +306,8 @@ update_status() {
     local status="$1"
     local message="$2"
     local progress="${3:-0}"
-    
-    cat > "$DATA_DIR/status.json" <<EOF
+
+    cat >"$DATA_DIR/status.json" <<EOF
 {
   "status": "$status",
   "message": "$message",
@@ -323,11 +323,11 @@ add_upload() {
     local title="$2"
     local game="${3:-Unknown}"
     local duration="${4:-0}"
-    
+
     # Read existing status
     local existing
     existing=$(cat "$DATA_DIR/status.json" 2>/dev/null || echo '{"uploads":[]}')
-    
+
     # Add new upload using jq
     echo "$existing" | jq --arg id "$video_id" \
         --arg title "$title" \
@@ -341,21 +341,21 @@ add_upload() {
             "game": $game,
             "duration": $duration,
             "uploaded_at": $date
-        }] + (.uploads // [])' > "$DATA_DIR/status.json.tmp"
-    
+        }] + (.uploads // [])' >"$DATA_DIR/status.json.tmp"
+
     mv "$DATA_DIR/status.json.tmp" "$DATA_DIR/status.json"
 }
 
 start_server() {
     setup_dashboard
-    
+
     log "Starting dashboard server..."
     log "  URL: http://localhost:$PORT"
     log "  Serving: $PROJECT_DIR"
     log ""
     log "Press Ctrl+C to stop"
     log ""
-    
+
     # Use Python's http.server to serve the project directory
     cd "$PROJECT_DIR"
     python3 -m http.server "$PORT" --bind "$HOST"

@@ -21,7 +21,7 @@ if [[ -f "$dotenv_file" ]]; then
         value="${value#\'}"
         printf -v "$key" '%s' "$value"
         export "$key"
-    done < "$dotenv_file"
+    done <"$dotenv_file"
 fi
 
 usage() {
@@ -77,13 +77,27 @@ model_search() {
     local author="" tag="" filter="" limit=20 sort="downloads" json=false
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --author) author="$2"; shift 2 ;;
-            --tag) tag="$2"; shift 2 ;;
-            --filter) filter="$2"; shift 2 ;;
-            --limit) limit="$2"; shift 2 ;;
-            --sort) sort="$2"; shift 2 ;;
-            --json) json=true; shift ;;
-            *) echo "Unknown search option: $1" >&2; return 1 ;;
+            --author)
+                author="$2"; shift 2
+                ;;
+            --tag)
+                tag="$2"; shift 2
+                ;;
+            --filter)
+                filter="$2"; shift 2
+                ;;
+            --limit)
+                limit="$2"; shift 2
+                ;;
+            --sort)
+                sort="$2"; shift 2
+                ;;
+            --json)
+                json=true; shift
+                ;;
+            *)
+                echo "Unknown search option: $1" >&2; return 1
+                ;;
         esac
     done
 
@@ -118,8 +132,8 @@ model_list() {
 
 model_info() {
     local repo="$1"
-    api_get "$ENDPOINT/api/models/$repo" |
-        jq '{
+    api_get "$ENDPOINT/api/models/$repo" \
+        | jq '{
             id,
             author,
             gated,
@@ -145,8 +159,8 @@ model_files() {
         return 0
     fi
 
-    api_get "$ENDPOINT/api/models/$repo" |
-        jq -r '.siblings[]? | [.rfilename,"","",""] | @tsv'
+    api_get "$ENDPOINT/api/models/$repo" \
+        | jq -r '.siblings[]? | [.rfilename,"","",""] | @tsv'
 }
 
 model_diagnose() {
@@ -193,7 +207,9 @@ model_download() {
     echo "$output"
 
     if [[ "$EXPORT_ONNX" == true ]]; then
-        [[ "$output" == *.pt ]] || { echo "ONNX export requires a .pt file" >&2; return 1; }
+        [[ "$output" == *.pt ]] || {
+            echo "ONNX export requires a .pt file" >&2; return 1
+        }
         python="${PROJECT_DIR}/.venv/bin/python"
         [[ -x "$python" ]] || python="python3"
         "$python" - <<PY
@@ -238,11 +254,21 @@ OUTPUT=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --revision) REVISION="$2"; shift 2 ;;
-        --output) OUTPUT="$2"; shift 2 ;;
-        --export-onnx) EXPORT_ONNX=true; shift ;;
-        --game) GAME="$2"; shift 2 ;;
-        --wait-seconds) WAIT_SECONDS="$2"; shift 2 ;;
+        --revision)
+            REVISION="$2"; shift 2
+            ;;
+        --output)
+            OUTPUT="$2"; shift 2
+            ;;
+        --export-onnx)
+            EXPORT_ONNX=true; shift
+            ;;
+        --game)
+            GAME="$2"; shift 2
+            ;;
+        --wait-seconds)
+            WAIT_SECONDS="$2"; shift 2
+            ;;
         --wait-for-access) shift ;;
         --request-access) shift ;;
         --json) shift ;;
@@ -268,21 +294,30 @@ case "$COMMAND" in
                 shift
             fi
         done
-        model_search "$(IFS=' '; echo "${query_words[*]}")" "${search_args[@]}"
+        model_search "$(
+            IFS=' '
+            echo "${query_words[*]}"
+        )" "${search_args[@]}"
         ;;
     list)
         model_list "${1:-}" "${2:-20}" "${@:3}"
         ;;
     info)
-        [[ -n "${1:-}" ]] || { usage >&2; exit 1; }
+        [[ -n "${1:-}" ]] || {
+            usage >&2; exit 1
+        }
         model_info "$1"
         ;;
     files)
-        [[ -n "${1:-}" ]] || { usage >&2; exit 1; }
+        [[ -n "${1:-}" ]] || {
+            usage >&2; exit 1
+        }
         model_files "$1" "${2:-main}"
         ;;
     download)
-        [[ $# -ge 2 ]] || { usage >&2; exit 1; }
+        [[ $# -ge 2 ]] || {
+            usage >&2; exit 1
+        }
         model_download "$1" "$2"
         ;;
     diagnose)
@@ -297,7 +332,7 @@ case "$COMMAND" in
     --diagnose)
         model_diagnose "${1:-}" "${2:-}"
         ;;
-    help|-h|--help|"")
+    help | -h | --help | "")
         usage
         ;;
     *)
