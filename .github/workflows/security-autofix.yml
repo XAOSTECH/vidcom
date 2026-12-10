@@ -50,7 +50,7 @@ jobs:
           client-id: ${{ secrets['XSS_AI'] }}
           private-key: ${{ secrets['XSS_PK'] }}
           permission-actions: read
-          permission-security-events: read
+          permission-security-events: write
           permission-workflows: write
           permission-contents: write
           permission-pull-requests: write
@@ -79,7 +79,15 @@ jobs:
           fi
 
           gh api "repos/${{ github.repository }}/code-scanning/alerts?state=open&per_page=100" --paginate \
-            --jq '[.[] | select(.rule.severity == "error" or .rule.severity == "warning") | {
+            --jq '[.[] | select(
+              .rule.severity == "error" or .rule.severity == "warning" or
+              .rule.id == "py/unused-import" or
+              .rule.id == "py/multiple-definition" or
+              .rule.id == "py/redundant-comparison" or
+              .rule.id == "cpp/integer-multiplication-cast-to-long" or
+              .rule.id == "cpp/world-writable-file-creation" or
+              .rule.id == "cpp/guarded-free"
+            ) | {
               number: .number,
               tool: .tool.name,
               rule: .rule.id,
@@ -102,7 +110,6 @@ jobs:
         id: remediation
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          COPILOT_AGENT_TOKEN: ${{ secrets['XB_UT'] || secrets['XB_UT'] }}
           REPO: ${{ github.repository }}
           BASE_REF: ${{ github.ref_name }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
@@ -120,11 +127,139 @@ jobs:
           BASE_REF=$(gh api "repos/$REPO" --jq '.default_branch')
           git fetch origin "$BASE_REF"
 
+          TRACKING_ISSUE_NUMBER=""
+          TRACKING_ISSUE_URL=""
+          TRACKING_ISSUES=$(gh issue list --repo "$REPO" --state all --limit 100 \
+            --search '"Security Alerts Require Manual Review – Remaining Open Alerts" in:title' \
+            --json number,title,state 2>/dev/null || echo '[]')
+          AGGREGATE_ISSUES='[]'
+          TRACKING_ISSUE_NUMBER=$(jq -r --arg title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+            '[.[] | select(.title==$title)][0].number // empty' <<<"$TRACKING_ISSUES")
+          if [[ -z "$TRACKING_ISSUE_NUMBER" ]]; then
+            AGGREGATE_ISSUES=$(gh issue list --repo "$REPO" --state all --limit 100 \
+              --search '"Security Alerts Require Manual Review" in:title' \
+              --json number,title,state 2>/dev/null || echo '[]')
+            TRACKING_ISSUE_NUMBER=$(jq -r --arg title "Security Alerts Require Manual Review" \
+              '[.[] | select(.title==$title)][0].number // empty' <<<"$AGGREGATE_ISSUES")
+          fi
+          if [[ -n "$TRACKING_ISSUE_NUMBER" ]]; then
+            TRACKING_ISSUE_URL="https://github.com/$REPO/issues/$TRACKING_ISSUE_NUMBER"
+          fi
+          if [[ -z "$TRACKING_ISSUE_NUMBER" ]] || jq -e --arg title "Security Alerts Require Manual Review" \
+            '.[]? | select(.title==$title)' <<<"$AGGREGATE_ISSUES" >/dev/null 2>&1; then
+            if ! jq -e --arg title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+              '.[]? | select(.title==$title)' <<<"$TRACKING_ISSUES" >/dev/null 2>&1; then
+              gh api "repos/$REPO/code-scanning/alerts?state=open&per_page=100" --paginate \
+                --jq '[.[] | select(.rule.severity=="error" or .rule.severity=="warning") | {
+                  number:.number, rule:.rule.id, severity:.rule.severity,
+                  file:.most_recent_instance.location.path, line:.most_recent_instance.location.start_line
+                }]' > /tmp/preflight-open-alerts.json 2>/dev/null || echo '[]' > /tmp/preflight-open-alerts.json
+              if [[ $(jq 'length' /tmp/preflight-open-alerts.json) -gt 0 ]]; then
+                PREFLIGHT_BODY=$(jq -r '
+                  "## Security alerts require manual review\n\n" +
+                  "<!-- dev-control:security-tracking type=\"replacement\" -->\n\n" +
+                  ([.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – https://github.com/'"$REPO"'/security/code-scanning/\(.number)"] | join("\n"))
+                ' /tmp/preflight-open-alerts.json)
+                if ISSUE_URL=$(gh issue create \
+                  --repo "$REPO" \
+                  --title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+                  --label "security-review,help-wanted,automerge" \
+                  --body "$PREFLIGHT_BODY"); then
+                  TRACKING_ISSUE_NUMBER="${ISSUE_URL##*/}"
+                  TRACKING_ISSUE_URL="https://github.com/$REPO/issues/$TRACKING_ISSUE_NUMBER"
+                  echo "Created tracking issue #$TRACKING_ISSUE_NUMBER before remediation"
+                fi
+              fi
+            fi
+          fi
+
           HARDCODED=0
           AUTOFIXED=0
-          SWE=0
           MANUAL=0
           SKIPPED=0
+          MANUAL_ALERTS_FILE="/tmp/manual-alerts.md"
+          : > "$MANUAL_ALERTS_FILE"
+
+          apply_deterministic_source_fix() {
+            local file="$1"
+            local rule="$2"
+            local line="$3"
+            case "$rule" in
+              py/unused-import)
+                sed -i "${line}d" "$file"
+                ;;
+              py/multiple-definition)
+                sed -i '/^[[:space:]]*last_timestamp[[:space:]]*=/{d;}' "$file"
+                ;;
+              py/redundant-comparison)
+                sed -i 's/elif killcount <= prev_killcount:/else:/g' "$file"
+                ;;
+              cpp/integer-multiplication-cast-to-long)
+                sed -i \
+                  -e 's|size_t tensor_size = 3 \* dst_width \* dst_height;|size_t tensor_size = (size_t)3 * (size_t)dst_width * (size_t)dst_height;|g' \
+                  -e 's|size_t tensor_size = 3 \* d->input_height \* d->input_width;|size_t tensor_size = (size_t)3 * (size_t)d->input_height * (size_t)d->input_width;|g' \
+                  -e 's|size_t input_size = 3 \* model_height \* model_width;|size_t input_size = (size_t)3 * (size_t)model_height * (size_t)model_width;|g' \
+                  -e 's|size_t input_size = 3 \* d->input_height \* d->input_width;|size_t input_size = (size_t)3 * (size_t)d->input_height * (size_t)d->input_width;|g' \
+                  -e 's|dot += a->data\[i\] \* b->data\[i\];|dot += (double)a->data[i] * (double)b->data[i];|g' \
+                  -e 's|norm_a += a->data\[i\] \* a->data\[i\];|norm_a += (double)a->data[i] * (double)a->data[i];|g' \
+                  -e 's|norm_b += b->data\[i\] \* b->data\[i\];|norm_b += (double)b->data[i] * (double)b->data[i];|g' \
+                  -e 's|dot += query\[i\] \* stored\[i\];|dot += (double)query[i] * (double)stored[i];|g' \
+                  -e 's|norm_q += query\[i\] \* query\[i\];|norm_q += (double)query[i] * (double)query[i];|g' \
+                  -e 's|norm_s += stored\[i\] \* stored\[i\];|norm_s += (double)stored[i] * (double)stored[i];|g' \
+                  -e 's|int frame_size = e->frame_rgb->width \* e->frame_rgb->height \* 3;|size_t frame_size = (size_t)e->frame_rgb->width * (size_t)e->frame_rgb->height * 3;|g' \
+                  -e 's|frame->width \* frame->height \* 3|(size_t)frame->width * (size_t)frame->height * 3|g' \
+                  "$file"
+                ;;
+              cpp/guarded-free)
+                perl -0pi -e 's/([ \t]*)if\s*\([^)]*signatures[^)]*\)\s*\{\n[ \t]*free\(([^)]+)\);\n[ \t]*\}/$1free($2);/g; s/([ \t]*)if\s*\([^)]*prev_frame_data[^)]*\)\s*free\(([^)]+)\);/$1free($2);/g' "$file"
+                ;;
+              cpp/world-writable-file-creation)
+                grep -qF '#include <fcntl.h>' "$file" || sed -i '1i#include <fcntl.h>' "$file"
+                grep -qF '#include <sys/stat.h>' "$file" || sed -i '1i#include <sys/stat.h>' "$file"
+                grep -qF '#include <unistd.h>' "$file" || sed -i '1i#include <unistd.h>' "$file"
+                perl -0pi -e 's/FILE\*\s*f\s*=\s*fopen\(db->path,\s*"wb"\);/int db_fd = open(db->path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* f = db_fd >= 0 ? fdopen(db_fd, "wb") : NULL;\nif (f == NULL && db_fd >= 0) close(db_fd);/g; s/FILE\*\s*f\s*=\s*fopen\(output_path,\s*"wb"\);/int output_fd = open(output_path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* f = output_fd >= 0 ? fdopen(output_fd, "wb") : NULL;\nif (f == NULL && output_fd >= 0) close(output_fd);/g; s/FILE\*\s*json\s*=\s*fopen\("output\/highlights\.json",\s*"w"\);/int json_fd = open("output\/highlights.json", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* json = json_fd >= 0 ? fdopen(json_fd, "w") : NULL;\nif (json == NULL && json_fd >= 0) close(json_fd);/g' "$file"
+                ;;
+            esac
+          }
+
+          rewrite_commit_provenance() {
+            local pr_number="$1"
+            local alert_number="$2"
+            local issue_number="$3"
+            local workflow_url="$4"
+            local copilot_commit_url="${5:-}"
+            local message_file
+            message_file=$(mktemp)
+            git show -s --format=%B HEAD | awk '
+              {
+                lower = tolower($0)
+                if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+                if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+                lines[++count] = $0
+              }
+              END {
+                while (count > 0 && lines[count] ~ /^[[:space:]]*$/) count--
+                for (i = 1; i <= count; i++) print lines[i]
+              }
+            ' > "$message_file"
+            printf '\nPR: #%s\n' "$pr_number" >> "$message_file"
+            if [[ -n "$issue_number" ]]; then
+              printf 'Tracking issue: #%s\n' "$issue_number" >> "$message_file"
+            fi
+            if [[ -n "$alert_number" ]]; then
+              printf 'CodeQL alert: https://github.com/%s/security/code-scanning/%s\n' "$REPO" "$alert_number" >> "$message_file"
+            fi
+            if [[ -n "$copilot_commit_url" ]]; then
+              printf 'Copilot commit: %s\n' "$copilot_commit_url" >> "$message_file"
+            fi
+            printf 'Workflow run: %s\n' "$workflow_url" >> "$message_file"
+            if [[ "$IDENTITY_OUTCOME" == "success" ]]; then
+              git commit --amend -S -F "$message_file"
+            else
+              git commit --amend -F "$message_file"
+            fi
+            rm -f "$message_file"
+          }
 
           create_hardcoded_pr() {
             local branch="$1"
@@ -160,132 +295,27 @@ jobs:
             fi
             pr_number="${pr_url##*/}"
 
-            if [[ "$IDENTITY_OUTCOME" == "success" ]]; then
-              git commit --amend -S -m "$commit_message" \
-                -m "$body" \
-                -m "PR: #$pr_number" \
-                -m "Workflow run: $WORKFLOW_URL"
-              git push origin "$branch" --force-with-lease
-            fi
+            rewrite_commit_provenance \
+              "$pr_number" \
+              "$alert_number" \
+              "${TRACKING_ISSUE_NUMBER:-}" \
+              "$WORKFLOW_URL"
+            git push origin "$branch" --force-with-lease
             echo "Created $pr_url"
           }
 
-          start_copilot_swe() {
+          record_manual_alert() {
             local number="$1"
             local rule="$2"
             local file="$3"
             local line="$4"
-            local message="$5"
-            local html_url="$6"
-            local tool="$7"
+            local html_url="$5"
+            local tool="$6"
 
-            if [[ "$DRY_RUN" == "true" ]]; then
-              echo "DRY RUN: would start Copilot SWE for alert #$number ($rule)"
-              SWE=$((SWE + 1))
-              return 0
-            fi
-
-            local issue_title="Copilot SWE: fix CodeQL alert #${number} - ${rule}"
-            local existing_issue
-            existing_issue=$(gh issue list --repo "$REPO" --state open \
-              --search "\"CodeQL alert #${number}\" in:title" \
-              --json number --jq '.[0].number // empty')
-            if [[ -n "$existing_issue" ]]; then
-              gh issue comment "$existing_issue" --repo "$REPO" \
-                --body "CodeQL alert remains unresolved: $html_url\nRule: $rule\nLocation: $file:$line\nMessage: $message\nTool: $tool\nWorkflow run: $WORKFLOW_URL"
-              echo "Updated tracking issue #$existing_issue for alert #$number"
-              MANUAL=$((MANUAL + 1))
-              return 0
-            fi
-
-            local custom_instructions
-            custom_instructions=$(cat <<EOF
-          Fix only CodeQL alert #${number} (${rule}) at ${file}:${line}.
-          Investigate the repository beyond the affected line, implement the smallest correct fix, and run relevant tests and lint.
-          Make exactly one commit and open exactly one pull request targeting ${BASE_REF}.
-          Commit message: fix(security): resolve CodeQL alert #${number}.
-          Do not add unrelated changes, merge the pull request, or close the alert.
-          Add security, automated and automerge labels if you can.
-          EOF
-            )
-
-            local prompt
-            prompt=$(cat <<EOF
-          Resolve CodeQL alert #${number}.
-          Rule: ${rule}
-          Tool: ${tool}
-          Location: ${file}:${line}
-          Message: ${message}
-          Alert: ${html_url}
-
-          ${custom_instructions}
-          EOF
-            )
-
-            if [[ -n "$COPILOT_AGENT_TOKEN" ]]; then
-              local task_json="/tmp/copilot-task-${number}.json"
-              jq -n \
-                --arg prompt "$prompt" \
-                --arg base "$BASE_REF" \
-                '{prompt:$prompt,base_ref:$base,create_pull_request:true}' > "$task_json"
-
-              local task_response task_id task_url
-              if task_response=$(GH_TOKEN="$COPILOT_AGENT_TOKEN" gh api \
-                --method POST \
-                "agents/repos/$REPO/tasks" \
-                --input "$task_json" 2>/tmp/copilot-task-error); then
-                task_id=$(jq -r '.id // empty' <<<"$task_response")
-                task_url=$(jq -r '.html_url // .url // empty' <<<"$task_response")
-                echo "Started Copilot SWE task ${task_id:-unknown}: ${task_url:-no URL}"
-                SWE=$((SWE + 1))
-                return 0
-              else
-                echo "::warning::Copilot agent task API unavailable: $(cat /tmp/copilot-task-error)"
-              fi
-
-              local issue_json="/tmp/copilot-issue-${number}.json"
-              jq -n \
-                --arg title "$issue_title" \
-                --arg body "$prompt\n\nWorkflow run: $WORKFLOW_URL" \
-                --arg repo "$REPO" \
-                --arg base "$BASE_REF" \
-                --arg custom "$custom_instructions" \
-                '{
-                  title:$title,
-                  body:$body,
-                  labels:["security","security-review","automated"],
-                  assignees:["copilot-swe-agent[bot]"],
-                  agent_assignment:{
-                    target_repo:$repo,
-                    base_branch:$base,
-                    custom_instructions:$custom,
-                    custom_agent:"",
-                    model:""
-                  }
-                }' > "$issue_json"
-
-              local issue_url
-              if issue_url=$(GH_TOKEN="$COPILOT_AGENT_TOKEN" gh api \
-                --method POST \
-                "repos/$REPO/issues" \
-                --input "$issue_json" --jq '.html_url' 2>/tmp/copilot-issue-error); then
-                echo "Created and assigned Copilot SWE issue: $issue_url"
-                SWE=$((SWE + 1))
-                return 0
-              else
-                echo "::warning::Copilot issue assignment unavailable: $(cat /tmp/copilot-issue-error)"
-              fi
-            fi
-
-            if issue_url=$(gh issue create \
-              --repo "$REPO" \
-              --title "$issue_title" \
-              --label "security-review,help-wanted" \
-              --body "CodeQL alert: $html_url\nRule: $rule\nLocation: $file:$line\nMessage: $message\nTool: $tool\n\nCopilot SWE could not be started automatically. Apply a one-commit fix targeting $BASE_REF and open a pull request.\n\nWorkflow run: $WORKFLOW_URL"); then
-              echo "Created manual tracking issue: $issue_url"
-            else
-              echo "::error::Could not create manual tracking issue for alert #$number"
-            fi
+            printf -- '<!-- dev-control:security-alert tool="%s" number="%s" rule="%s" file="%s" line="%s" -->\n- [Alert #%s](%s) - `%s` at `%s:%s` (%s)\n' \
+              "$tool" "$number" "$rule" "$file" "$line" \
+              "$number" "$html_url" "$rule" "$file" "$line" "$tool" \
+              >> "$MANUAL_ALERTS_FILE"
             MANUAL=$((MANUAL + 1))
           }
 
@@ -334,7 +364,8 @@ jobs:
                     if ! git diff --quiet -- "$FILE"; then
                       TITLE="fix(actions): pin $ACTION for CodeQL alert #$NUMBER"
                       COMMIT="fix(actions): pin $ACTION for CodeQL alert #$NUMBER"
-                      BODY="Pin $ACTION@$REF to commit $SHA for CodeQL alert #$NUMBER.\n\nAlert: $HTML_URL\nLocation: $FILE:$LINE\nWorkflow run: $WORKFLOW_URL"
+                      printf -v BODY 'Pin %s@%s to commit %s for CodeQL alert #%s.\n\nLocation: %s:%s' \
+                        "$ACTION" "$REF" "$SHA" "$NUMBER" "$FILE" "$LINE"
                       if create_hardcoded_pr "$BRANCH" "$TITLE" "$COMMIT" "$BODY" "$NUMBER"; then
                         HARDCODED=$((HARDCODED + 1))
                       fi
@@ -365,7 +396,8 @@ jobs:
                 sed -i "${LINE}c\\${FIXED}" "$FILE"
                 TITLE="fix(actions): quote shell output for CodeQL alert #$NUMBER"
                 COMMIT="fix(actions): quote shell output for CodeQL alert #$NUMBER"
-                BODY="Quote shell variable redirection for CodeQL alert #$NUMBER.\n\nAlert: $HTML_URL\nLocation: $FILE:$LINE\nWorkflow run: $WORKFLOW_URL"
+                printf -v BODY 'Quote shell variable redirection for CodeQL alert #%s.\n\nLocation: %s:%s' \
+                  "$NUMBER" "$FILE" "$LINE"
                 if create_hardcoded_pr "$BRANCH" "$TITLE" "$COMMIT" "$BODY" "$NUMBER"; then
                   HARDCODED=$((HARDCODED + 1))
                 fi
@@ -392,7 +424,42 @@ jobs:
               if ! git diff --quiet -- "$FILE"; then
                 TITLE="fix(actions): neutralise code injection for CodeQL alert #$NUMBER"
                 COMMIT="fix(actions): neutralise code injection for CodeQL alert #$NUMBER"
-                BODY="Move GitHub context used in a shell command into an environment variable for CodeQL alert #$NUMBER.\n\nAlert: $HTML_URL\nLocation: $FILE:$LINE\nWorkflow run: $WORKFLOW_URL"
+                printf -v BODY 'Move GitHub context used in a shell command into an environment variable for CodeQL alert #%s.\n\nLocation: %s:%s' \
+                  "$NUMBER" "$FILE" "$LINE"
+                if create_hardcoded_pr "$BRANCH" "$TITLE" "$COMMIT" "$BODY" "$NUMBER"; then
+                  HARDCODED=$((HARDCODED + 1))
+                fi
+                continue
+              fi
+              git switch -C "$BRANCH" "origin/$BASE_REF"
+            fi
+
+            # Deterministic source fixes for C/C++ and Python CodeQL rules.
+            if [[ "$RULE" == "py/unused-import" ||
+                  "$RULE" == "py/multiple-definition" ||
+                  "$RULE" == "py/redundant-comparison" ||
+                  "$RULE" == "cpp/integer-multiplication-cast-to-long" ||
+                  "$RULE" == "cpp/world-writable-file-creation" ||
+                  "$RULE" == "cpp/guarded-free" ]] && [[ -f "$FILE" ]]; then
+              BRANCH="fix/security-deterministic-$NUMBER"
+              OPEN=$(gh pr list --repo "$REPO" --state open --head "$BRANCH" --json number --jq 'length')
+              if [[ "$OPEN" -gt 0 ]]; then
+                echo "Open PR already exists for $BRANCH"
+                SKIPPED=$((SKIPPED + 1))
+                continue
+              fi
+
+              git fetch origin "$BASE_REF"
+              git checkout -B "$BRANCH" "origin/$BASE_REF"
+              BEFORE=$(sha256sum "$FILE" | cut -d' ' -f1)
+              apply_deterministic_source_fix "$FILE" "$RULE" "$LINE"
+              AFTER=$(sha256sum "$FILE" | cut -d' ' -f1)
+
+              if [[ "$BEFORE" != "$AFTER" ]] && ! git diff --quiet -- "$FILE"; then
+                TITLE="fix(security): remediate $RULE alert #$NUMBER"
+                COMMIT="fix(security): remediate $RULE alert #$NUMBER"
+                printf -v BODY 'Apply a deterministic source fix for %s in %s:%s.\n\nLocation: %s:%s' \
+                  "$RULE" "$FILE" "$LINE" "$FILE" "$LINE"
                 if create_hardcoded_pr "$BRANCH" "$TITLE" "$COMMIT" "$BODY" "$NUMBER"; then
                   HARDCODED=$((HARDCODED + 1))
                 fi
@@ -418,7 +485,7 @@ jobs:
               if ! CREATE_RESPONSE=$(gh api --method POST "repos/$REPO/code-scanning/alerts/$NUMBER/autofix" 2>/tmp/autofix-create-error); then
                 echo "::warning::Copilot Autofix create failed for alert #$NUMBER: $(cat /tmp/autofix-create-error)"
                 git switch -C "$BRANCH" "origin/$BASE_REF"
-                start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+                record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
                 continue
               fi
 
@@ -440,7 +507,7 @@ jobs:
                 DESCRIPTION=$(jq -r '.description // "No description returned"' <<<"$CREATE_RESPONSE")
                 echo "::warning::Copilot Autofix did not succeed for alert #$NUMBER (status=$STATUS): $DESCRIPTION"
                 git switch -C "$BRANCH" "origin/$BASE_REF"
-                start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+                record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
                 continue
               fi
 
@@ -456,7 +523,7 @@ jobs:
                 "repos/$REPO/code-scanning/alerts/$NUMBER/autofix/commits" 2>/tmp/autofix-commit-error); then
                 echo "::warning::Copilot Autofix commit failed for alert #$NUMBER: $(cat /tmp/autofix-commit-error)"
                 git push origin --delete "$BRANCH" 2>/dev/null || true
-                start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+                record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
                 continue
               fi
 
@@ -464,7 +531,7 @@ jobs:
               if [[ -z "$COMMIT_SHA" ]]; then
                 echo "::warning::Copilot Autofix commit returned no SHA for alert #$NUMBER"
                 git push origin --delete "$BRANCH" 2>/dev/null || true
-                start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+                record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
                 continue
               fi
 
@@ -477,10 +544,7 @@ jobs:
           - Rule: ${RULE}
           - Severity: ${SEVERITY}
           - Location: ${FILE}:${LINE}
-          - Alert: ${HTML_URL}
           - Autofix: ${DESCRIPTION}
-
-          Workflow run: ${WORKFLOW_URL}
           EOF
               )
               if pr_url=$(gh pr create \
@@ -491,37 +555,178 @@ jobs:
                 --body "$BODY" \
                 --label "security,automated,automerge"); then
                 pr_number="${pr_url##*/}"
-                if [[ "$IDENTITY_OUTCOME" == "success" ]]; then
-                  git commit --amend -S \
-                    -m "$TITLE" \
-                    -m "$BODY" \
-                    -m "PR: #$pr_number" \
-                    -m "Workflow run: $WORKFLOW_URL"
-                  git push origin "$BRANCH" --force-with-lease
-                fi
+                rewrite_commit_provenance \
+                  "$pr_number" \
+                  "$NUMBER" \
+                  "${TRACKING_ISSUE_NUMBER:-}" \
+                  "$WORKFLOW_URL" \
+                  "https://github.com/$REPO/commit/$COMMIT_SHA"
+                git push origin "$BRANCH" --force-with-lease
                 echo "Created Copilot Autofix PR $pr_url"
                 AUTOFIXED=$((AUTOFIXED + 1))
               else
                 echo "::error::Could not create PR for Copilot Autofix alert #$NUMBER"
                 git push origin --delete "$BRANCH" 2>/dev/null || true
-                start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+                record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
               fi
             else
-              start_copilot_swe "$NUMBER" "$RULE" "$FILE" "$LINE" "$MESSAGE" "$HTML_URL" "$TOOL"
+              record_manual_alert "$NUMBER" "$RULE" "$FILE" "$LINE" "$HTML_URL" "$TOOL"
             fi
           done < <(jq -c '.[]' /tmp/alerts.json)
 
+          printf 'HARDCODED=%s\nAUTOFIXED=%s\nMANUAL=%s\nSKIPPED=%s\n' \
+            "$HARDCODED" "$AUTOFIXED" "$MANUAL" "$SKIPPED" \
+            > /tmp/remediation-summary.env
+
           echo "hardcoded=$HARDCODED" >> "$GITHUB_OUTPUT"
           echo "autofixed=$AUTOFIXED" >> "$GITHUB_OUTPUT"
-          echo "swe=$SWE" >> "$GITHUB_OUTPUT"
           echo "manual=$MANUAL" >> "$GITHUB_OUTPUT"
           echo "skipped=$SKIPPED" >> "$GITHUB_OUTPUT"
+
+      - name: Reconcile remaining security alerts
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [[ -f /tmp/remediation-summary.env ]] || {
+            echo "::error::Remediation summary file missing after split step"
+            exit 1
+          }
+          source /tmp/remediation-summary.env
+
+          gh api "repos/$REPO/code-scanning/alerts?state=open&per_page=100" --paginate \
+            --jq '[.[] | {
+              number:.number,
+              rule:.rule.id,
+              severity:.rule.severity,
+              file:.most_recent_instance.location.path,
+              line:.most_recent_instance.location.start_line,
+              message:.most_recent_instance.message.text,
+              html_url:.html_url
+            }]' > /tmp/open-alerts-all.json 2>/dev/null || echo '[]' > /tmp/open-alerts-all.json
+          jq 'if type=="array" then . elif type=="object" then [. ] else [] end' /tmp/open-alerts-all.json > /tmp/open-alerts-normalized.json
+          mv /tmp/open-alerts-normalized.json /tmp/open-alerts-all.json
+          jq -e 'type == "array"' /tmp/open-alerts-all.json >/dev/null 2>&1 || {
+            echo "::error::CodeQL alert reconciliation returned invalid JSON"
+            exit 1
+          }
+
+          OPEN_ALERT_COUNT=$(jq 'length' /tmp/open-alerts-all.json)
+          AGGREGATES_RAW=$(gh issue list --repo "$REPO" --state all --limit 100 \
+            --search '"Security Alerts Require Manual Review" in:title' \
+            --json number,title,state)
+          AGGREGATES_RAW=$(jq -c 'if type=="array" then . elif type=="object" then [. ] else [] end' <<<"$AGGREGATES_RAW")
+          jq -e 'type == "array"' <<<"$AGGREGATES_RAW" >/dev/null 2>&1 || {
+            echo "::error::Aggregate issue query returned invalid JSON"
+            exit 1
+          }
+          AGGREGATES=$(jq 'if type=="array" then [.[] | select((.title // "")=="Security Alerts Require Manual Review" and (.number|type=="number"))] else [] end' <<<"$AGGREGATES_RAW")
+          jq -e 'type == "array"' <<<"$AGGREGATES" >/dev/null 2>&1 || {
+            echo "::error::Aggregate issue filter returned invalid JSON"
+            exit 1
+          }
+          CANONICAL_AGGREGATE=$(jq -r 'if type=="array" then ([.[] | select(.state=="OPEN" and (.number|type=="number"))][0].number // (sort_by(.number) | .[0].number // empty)) else "" end' <<<"$AGGREGATES")
+
+          if [[ "$OPEN_ALERT_COUNT" -eq 0 ]]; then
+            while IFS= read -r resolved_issue; do
+              [[ -n "$resolved_issue" ]] || continue
+              [[ "$resolved_issue" =~ ^[0-9]+$ ]] || continue
+              gh issue edit "$resolved_issue" --repo "$REPO" --remove-label "stale" 2>/dev/null || true
+              gh issue comment "$resolved_issue" --repo "$REPO" \
+                --body "Resolved: no open CodeQL alerts remain. Workflow run: $WORKFLOW_URL" 2>/dev/null || true
+              gh api --method PATCH "repos/$REPO/issues/$resolved_issue" \
+                -f state='closed' -f state_reason='completed' >/dev/null 2>&1 || true
+            done < <(jq -r 'if type=="array" then [.[] | select((.number|type=="number")) | .number] [] else empty end' <<<"$AGGREGATES")
+          elif [[ -n "$CANONICAL_AGGREGATE" ]]; then
+            ALERT_LINES=$(jq -r --arg repo "$REPO" '
+              [.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – https://github.com/\($repo)/security/code-scanning/\(.number)"] | join("\n")
+            ' /tmp/open-alerts-all.json)
+            printf -v ALERT_SNAPSHOT '## Security alert snapshot\n\nObserved %s open CodeQL alert(s) by workflow run %s:\n\n%s\n' \
+              "$OPEN_ALERT_COUNT" "$WORKFLOW_URL" "$ALERT_LINES"
+
+            REPLACEMENTS_RAW=$(gh issue list --repo "$REPO" --state all --limit 100 \
+              --search '"Security Alerts Require Manual Review – Remaining Open Alerts" in:title' \
+              --json number,title,state,body)
+            REPLACEMENTS_RAW=$(jq -c 'if type=="array" then . elif type=="object" then [. ] else [] end' <<<"$REPLACEMENTS_RAW")
+            jq -e 'type == "array"' <<<"$REPLACEMENTS_RAW" >/dev/null 2>&1 || {
+              echo "::error::Replacement issue query returned invalid JSON"
+              exit 1
+            }
+            REPLACEMENTS=$(jq 'if type=="array" then [.[] | select((.title // "")=="Security Alerts Require Manual Review – Remaining Open Alerts" and (.number|type=="number"))] else [] end' <<<"$REPLACEMENTS_RAW")
+            REPLACEMENT=$(jq -r 'if type=="array" then ([.[] | select(.number != null)][0].number // "") else "" end' <<<"$REPLACEMENTS")
+
+            if [[ -z "$REPLACEMENT" ]]; then
+              printf -v REPLACEMENT_BODY '## Security alerts require manual review\n\n<!-- dev-control:security-tracking type="replacement" -->\n\n%s\n' "$ALERT_SNAPSHOT"
+              if ISSUE_URL=$(gh issue create \
+                --repo "$REPO" \
+                --title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+                --label "security-review,help-wanted,automerge" \
+                --body "$REPLACEMENT_BODY"); then
+                REPLACEMENT="${ISSUE_URL##*/}"
+                echo "Created replacement issue #$REPLACEMENT for $OPEN_ALERT_COUNT remaining alert(s)"
+              else
+                echo "::error::Could not create replacement issue"
+                exit 1
+              fi
+            else
+              REPLACEMENT_STATE=$(jq -r '[.[] | select(.title=="Security Alerts Require Manual Review – Remaining Open Alerts")][0].state // "OPEN"' <<<"$REPLACEMENTS")
+              if [[ "$REPLACEMENT_STATE" == "CLOSED" ]]; then
+                gh issue reopen "$REPLACEMENT" --repo "$REPO" 2>/dev/null || true
+              fi
+              gh issue edit "$REPLACEMENT" --repo "$REPO" \
+                --remove-label "stale" \
+                --add-label "security-review,help-wanted,automerge" 2>/dev/null || true
+              gh issue comment "$REPLACEMENT" --repo "$REPO" --body "$ALERT_SNAPSHOT" 2>/dev/null || true
+            fi
+
+            gh issue view "$CANONICAL_AGGREGATE" --repo "$REPO" --json title,body,comments > /tmp/aggregate-history.json
+            jq -e 'type == "object"' /tmp/aggregate-history.json >/dev/null 2>&1 || {
+              echo "::error::Aggregate issue history returned invalid JSON"
+              exit 1
+            }
+            jq -e '(.comments | type) == "array"' /tmp/aggregate-history.json >/dev/null 2>&1 || {
+              echo "::error::Aggregate issue comments returned invalid JSON"
+              exit 1
+            }
+            jq -r --arg run "$WORKFLOW_URL" --arg replacement "$REPLACEMENT" --arg repo "$REPO" '
+              "## Consolidated tracking archive\n\n" +
+              "<!-- dev-control:security-consolidation -->\n\n" +
+              "This aggregate issue is stale and superseded by replacement issue #" + $replacement +
+              " (https://github.com/" + $repo + "/issues/" + $replacement + ").\n\n" +
+              "### Original title\n\n" + (.title // "") + "\n\n" +
+              "### Original description\n\n" + ((.body // "") | tostring) + "\n\n" +
+              "### Original comments\n\n" +
+              ((.comments // []) | if type=="array" then ([.[]? |
+                "#### Comment by @" + ((.author.login // "unknown") | tostring) +
+                " at " + ((.createdAt // "") | tostring) + "\n\n" +
+                ((.body // "") | tostring)
+              ] | join("\n\n")) else "" end) +
+              "\n\nWorkflow run: " + $run
+            ' /tmp/aggregate-history.json > /tmp/aggregate-archive.md
+
+            gh issue edit "$CANONICAL_AGGREGATE" --repo "$REPO" --add-label "stale" 2>/dev/null || true
+            gh issue comment "$CANONICAL_AGGREGATE" --repo "$REPO" --body-file /tmp/aggregate-archive.md 2>/dev/null || true
+            gh api --method PATCH "repos/$REPO/issues/$CANONICAL_AGGREGATE" \
+              -f state='closed' -f state_reason='completed' >/dev/null 2>&1 || true
+
+            while IFS= read -r duplicate; do
+              [[ -n "$duplicate" ]] || continue
+              [[ "$duplicate" =~ ^[0-9]+$ ]] || continue
+              [[ "$duplicate" == "$CANONICAL_AGGREGATE" ]] && continue
+              gh issue edit "$duplicate" --repo "$REPO" --add-label "stale" 2>/dev/null || true
+              gh issue comment "$duplicate" --repo "$REPO" \
+                --body "Marked stale and superseded by replacement issue #$REPLACEMENT. Workflow run: $WORKFLOW_URL" 2>/dev/null || true
+              gh api --method PATCH "repos/$REPO/issues/$duplicate" \
+                -f state='closed' -f state_reason='duplicate' >/dev/null 2>&1 || true
+            done < <(jq -r 'if type=="array" then [.[] | select(.number != null) | .number] [] else empty end' <<<"$AGGREGATES")
+          fi
 
           {
             echo "## Security remediation summary"
             echo "- Hardcoded fixes: $HARDCODED"
             echo "- Copilot Autofix REST fixes: $AUTOFIXED"
-            echo "- Copilot SWE tasks or assignments: $SWE"
-            echo "- Manual or tracking issues: $MANUAL"
+            echo "- Manual-review alerts: $MANUAL"
             echo "- Duplicates or no-change alerts: $SKIPPED"
           } >> "$GITHUB_STEP_SUMMARY"

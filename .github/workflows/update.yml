@@ -185,8 +185,34 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # Full history for commit counting
-          submodules: recursive
+          submodules: false
           token: ${{ steps.app_token.outputs.token }}
+
+      - name: Validate submodule metadata
+        run: |
+          set -euo pipefail
+          if [[ ! -f .gitmodules ]]; then
+            echo "No submodule metadata configured"
+            exit 0
+          fi
+
+          declared_paths=$(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null || true)
+          while read -r path; do
+            [[ -n "$path" ]] || continue
+            if [[ -z "$(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk -v path="$path" '$2 == path { found=1 } END { print found }')" ]]; then
+              echo "::warning::Stale gitlink $path is in the index but missing from .gitmodules"
+            fi
+          done < <(git ls-files --stage | awk '$1 == "160000" { print $4 }')
+
+          while read -r key path; do
+            [[ -n "$key" && -n "$path" ]] || continue
+            name=${key#submodule.}
+            name=${name%.path}
+            url=$(git config --file .gitmodules --get "submodule.$name.url" 2>/dev/null || true)
+            if [[ -z "$url" ]]; then
+              echo "::warning::Submodule $name ($path) has no URL in .gitmodules"
+            fi
+          done <<<"$declared_paths"
 
       - name: Setup bot identity
         uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
@@ -335,7 +361,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Trigger humanise workflow
@@ -475,7 +501,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Check for release trigger
@@ -556,6 +582,21 @@ jobs:
           
           UPDATES_NEEDED=0
           UPDATES_LIST=""
+
+          # Submodules are not recursively checked out by actions/checkout.
+          # Initialise only entries declared in .gitmodules; malformed or stale gitlinks are skipped.
+          while read -r key path; do
+            [[ -n "$key" && -n "$path" ]] || continue
+            name=$(echo "$key" | sed 's/^submodule\.\(.*\)\.path$/\1/')
+            url=$(git config --file .gitmodules --get "submodule.$name.url" 2>/dev/null || echo "")
+            [[ -n "$url" ]] || {
+              echo "::warning::Skipping submodule $name ($path): missing URL in .gitmodules"
+              continue
+            }
+            git submodule update --init -- "$path" 2>/dev/null || {
+              echo "::warning::Could not initialise submodule $name ($path)"
+            }
+          done < <(git config --file .gitmodules --get-regexp '^submodule\..*\.path$')
           
           # Parse submodules (process substitution avoids subshell variable scope loss)
           while read -r key path; do
@@ -648,6 +689,11 @@ jobs:
             
             echo "⬆️ Updating $name ($commits_behind commits)"
             echo "- **$name** ($path): $commits_behind commits" >> $GITHUB_STEP_SUMMARY
+
+            git submodule update --init -- "$path" 2>/dev/null || {
+              echo "::warning::Could not initialise submodule $name ($path)"
+              continue
+            }
             
             cd "$path"
             
@@ -720,9 +766,17 @@ jobs:
             --head "$BRANCH_NAME" \
             --label "automerge")
           PR_NUMBER=${PR_URL##*/}
-          git commit --amend --no-edit \
-            --trailer "PR: #$PR_NUMBER" \
-            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PROVENANCE_MESSAGE=$(mktemp)
+          git show -s --format=%B HEAD | awk '
+            lower=tolower($0)
+            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
+            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
+            {print}
+          ' >"$PROVENANCE_MESSAGE"
+          printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
+          git commit --amend -F "$PROVENANCE_MESSAGE"
+          rm -f "$PROVENANCE_MESSAGE"
           git push origin "$BRANCH_NAME" --force-with-lease
           
           echo "✅ Pull request created successfully"
@@ -870,9 +924,17 @@ jobs:
             --head "$BRANCH_NAME" \
             --label "automerge")
           PR_NUMBER=${PR_URL##*/}
-          git commit --amend --no-edit \
-            --trailer "PR: #$PR_NUMBER" \
-            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PROVENANCE_MESSAGE=$(mktemp)
+          git show -s --format=%B HEAD | awk '
+            lower=tolower($0)
+            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
+            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
+            {print}
+          ' >"$PROVENANCE_MESSAGE"
+          printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
+          git commit --amend -F "$PROVENANCE_MESSAGE"
+          rm -f "$PROVENANCE_MESSAGE"
           git push origin "$BRANCH_NAME" --force-with-lease
           
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -939,7 +1001,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Check post-maintenance release trigger

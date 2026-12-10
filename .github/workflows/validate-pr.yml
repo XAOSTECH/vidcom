@@ -9,7 +9,11 @@ name: Validate PR for Automerge
 
 on:
   pull_request:
-    types: [opened, reopened, labeled, synchronize]
+    types: [opened, reopened, labeled, synchronize, ready_for_review]
+
+concurrency:
+  group: validate-pr-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   pull-requests: read
@@ -34,6 +38,9 @@ jobs:
             const prNumber = context.payload.pull_request.number;
             const author = context.payload.pull_request.user.login;
             const labels = context.payload.pull_request.labels.map(l => l.name);
+            const headRef = context.payload.pull_request.head.ref || '';
+            const authorAssociation = context.payload.pull_request.author_association || '';
+            const isDraft = context.payload.pull_request.draft === true;
             
             // Validation logic (same as automerge guard)
             const isBotAuthor = (login) => {
@@ -49,6 +56,9 @@ jobs:
               ]);
               return knownBotAuthors.has(login);
             };
+            const isCopilotAutofix = !isDraft &&
+              /^copilot\//i.test(headRef) &&
+              /^(?:OWNER|MEMBER|COLLABORATOR)$/i.test(authorAssociation);
             const isDependabot = author === 'dependabot[bot]';
             const isRepoOwner = author === owner;
             const isCloudflare = author === 'cloudflare-workers-and-pages[bot]';
@@ -61,9 +71,14 @@ jobs:
             let shouldMerge = false;
             let reason = '';
             
-            if (isBotAuthor(author)) {
+            if (isDraft) {
+              reason = `draft PR ignored: ${author}`;
+            } else if (isBotAuthor(author)) {
               shouldMerge = true;
               reason = `xaos bot author: ${author}`;
+            } else if (isCopilotAutofix) {
+              shouldMerge = true;
+              reason = `Copilot autofix PR: ${headRef} (${authorAssociation})`;
             } else if (hasAutomergeLabel && isTrustedAuthor) {
               shouldMerge = true;
               reason = `automerge label + trusted author: ${author}`;
