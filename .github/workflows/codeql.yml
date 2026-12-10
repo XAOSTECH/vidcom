@@ -44,16 +44,25 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Detect CodeQL languages from repository contents
         id: detect
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           tracked_files="$(git ls-files --stage | awk '$1 != "160000" {print $4}')"
           langs=()
+          changed_files=""
+          full_scan=false
           want_file() { grep -qiE "$1" <<<"$tracked_files"; }
           add_lang() {
             local candidate="$1"
@@ -68,36 +77,76 @@ jobs:
             has_c_cpp_sources=true
           fi
 
-          # GitHub Actions is detected from tracked workflow files.
-          if want_file '(^|/)\.github/workflows/.*\.ya?ml$'; then add_lang actions; fi
+          case "$EVENT_NAME" in
+            push)
+              if [[ "$PUSH_BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+                 git rev-parse "$PUSH_BEFORE^{commit}" >/dev/null 2>&1; then
+                changed_files="$(git diff --name-only "$PUSH_BEFORE" "$PUSH_HEAD")"
+              else
+                changed_files="$(git diff-tree --root --no-commit-id --name-only -r "$PUSH_HEAD")"
+              fi
+              ;;
+            pull_request)
+              if [[ -n "$PR_BASE_SHA" && -n "$PR_HEAD_SHA" ]]; then
+                git fetch --no-tags origin "$PR_BASE_SHA" "$PR_HEAD_SHA" >/dev/null 2>&1 || true
+                changed_files="$(git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA" 2>/dev/null ||
+                  git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+              else
+                full_scan=true
+              fi
+              ;;
+            schedule|workflow_dispatch|merge_group)
+              full_scan=true
+              ;;
+            *)
+              full_scan=true
+              ;;
+          esac
 
-          # Source languages come from GitHub's repository languages API. This avoids false C/C++ matches from submodule gitlinks and build metadata.
-          repo_languages="$(gh api "repos/$GITHUB_REPOSITORY/languages" --jq 'keys[]' 2>/dev/null || true)"
-          if [[ -n "$repo_languages" ]]; then
-            while IFS= read -r repo_language; do
-              case "$repo_language" in
-                JavaScript|TypeScript) add_lang javascript-typescript ;;
-                Python) add_lang python ;;
-                Ruby) add_lang ruby ;;
-                Java|Kotlin) add_lang java-kotlin ;;
-                C#) add_lang csharp ;;
-                C|C++) [[ "$has_c_cpp_sources" == true ]] && add_lang c-cpp ;;
-                Go) add_lang go ;;
-                Rust) add_lang rust ;;
-                Swift) add_lang swift ;;
-              esac
-            done <<<"$repo_languages"
+          if [[ "$full_scan" == "true" ]]; then
+            # GitHub Actions and source languages are detected for full/repeat scans.
+            if want_file '(^|/)\.github/workflows/.*\.ya?ml$|(^|/)workflows-templates/.*\.ya?ml$'; then add_lang actions; fi
+
+            # Source languages come from GitHub's repository languages API. This avoids false C/C++ matches from submodule gitlinks and build metadata.
+            repo_languages="$(gh api "repos/$GITHUB_REPOSITORY/languages" --jq 'keys[]' 2>/dev/null || true)"
+            if [[ -n "$repo_languages" ]]; then
+              while IFS= read -r repo_language; do
+                case "$repo_language" in
+                  JavaScript|TypeScript) add_lang javascript-typescript ;;
+                  Python) add_lang python ;;
+                  Ruby) add_lang ruby ;;
+                  Java|Kotlin) add_lang java-kotlin ;;
+                  C#) add_lang csharp ;;
+                  C|C++) [[ "$has_c_cpp_sources" == true ]] && add_lang c-cpp ;;
+                  Go) add_lang go ;;
+                  Rust) add_lang rust ;;
+                  Swift) add_lang swift ;;
+                esac
+              done <<<"$repo_languages"
+            else
+              # Fallback for API/authentication failures.
+              if want_file '\.(js|jsx|mjs|cjs|ts|tsx)$';                                      then add_lang javascript-typescript; fi
+              if want_file '\.py$|(^|/)(requirements\.txt|pyproject\.toml|setup\.py|Pipfile)$'; then add_lang python; fi
+              if want_file '\.rb$|(^|/)(Gemfile|.+\.gemspec)$';                               then add_lang ruby; fi
+              if want_file '\.(java|kt|kts)$';                                                then add_lang java-kotlin; fi
+              if want_file '\.cs$|\.(csproj|sln)$';                                           then add_lang csharp; fi
+              if [[ "$has_c_cpp_sources" == true ]]; then add_lang c-cpp; fi
+              if want_file '\.go$|(^|/)go\.mod$';                                             then add_lang go; fi
+              if want_file '\.rs$|(^|/)Cargo\.toml$';                                         then add_lang rust; fi
+              if want_file '\.swift$|(^|/)Package\.swift$';                                   then add_lang swift; fi
+            fi
           else
-            # Fallback for API/authentication failures.
-            if want_file '\.(js|jsx|mjs|cjs|ts|tsx)$';                                      then add_lang javascript-typescript; fi
-            if want_file '\.py$|(^|/)(requirements\.txt|pyproject\.toml|setup\.py|Pipfile)$'; then add_lang python; fi
-            if want_file '\.rb$|(^|/)(Gemfile|.+\.gemspec)$';                               then add_lang ruby; fi
-            if want_file '\.(java|kt|kts)$';                                                then add_lang java-kotlin; fi
-            if want_file '\.cs$|\.(csproj|sln)$';                                           then add_lang csharp; fi
-            if [[ "$has_c_cpp_sources" == true ]]; then add_lang c-cpp; fi
-            if want_file '\.go$|(^|/)go\.mod$';                                             then add_lang go; fi
-            if want_file '\.rs$|(^|/)Cargo\.toml$';                                         then add_lang rust; fi
-            if want_file '\.swift$|(^|/)Package\.swift$';                                   then add_lang swift; fi
+            # Push and PR scans run only languages represented by changed files.
+            if grep -qiE '(^|/)\.github/workflows/.*\.ya?ml$|(^|/)workflows-templates/.*\.ya?ml$' <<<"$changed_files"; then add_lang actions; fi
+            if grep -qiE '\.(js|jsx|mjs|cjs|ts|tsx)$' <<<"$changed_files"; then add_lang javascript-typescript; fi
+            if grep -qiE '\.py$|(^|/)(requirements\.txt|pyproject\.toml|setup\.py|Pipfile)$' <<<"$changed_files"; then add_lang python; fi
+            if grep -qiE '\.rb$|(^|/)(Gemfile|.+\.gemspec)$' <<<"$changed_files"; then add_lang ruby; fi
+            if grep -qiE '\.(java|kt|kts)$' <<<"$changed_files"; then add_lang java-kotlin; fi
+            if grep -qiE '\.cs$|\.(csproj|sln)$' <<<"$changed_files"; then add_lang csharp; fi
+            if grep -qiE '\.(c|cc|cpp|cxx|m|mm)$' <<<"$changed_files"; then add_lang c-cpp; fi
+            if grep -qiE '\.go$|(^|/)go\.mod$|(^|/)go\.sum$' <<<"$changed_files"; then add_lang go; fi
+            if grep -qiE '\.rs$|(^|/)Cargo\.toml$|(^|/)Cargo\.lock$' <<<"$changed_files"; then add_lang rust; fi
+            if grep -qiE '\.swift$|(^|/)Package\.swift$|(^|/)Package\.resolved$' <<<"$changed_files"; then add_lang swift; fi
           fi
 
           # build-mode none needs no build toolchain. C/C++ also uses none because many inheriting repos require bespoke toolchains that CodeQL autobuild cannot invoke.
@@ -116,6 +165,38 @@ jobs:
             if [[ ${#langs[@]} -gt 0 ]]; then echo "has-languages=true"; else echo "has-languages=false"; fi
           } >> "$GITHUB_OUTPUT"
           echo "Detected CodeQL languages: \`${langs[*]:-none}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  preflight:
+    name: Preflight workflow mutations
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.changes.outputs.should_run }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Detect workflow file changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "push" ]]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$HEAD_COMMIT_MESSAGE" =~ ^Merge\ pull\ request ]]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only HEAD^ HEAD | grep -qE '^(.github/workflows/|workflows-templates/)'; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
 
   analyse:
     name: Analyse (${{ matrix.language }})
@@ -186,11 +267,13 @@ jobs:
   action-dependencies:
     name: Update pinned action dependencies
     runs-on: ubuntu-latest
+    needs: [preflight]
     if: >-
-      github.event_name == 'workflow_dispatch'
-      || (github.event_name == 'push'
-          && (github.ref == 'refs/heads/main'
-              || github.ref == 'refs/heads/master'))
+      needs.preflight.outputs.should_run == 'true'
+      && (github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'push'
+              && (github.ref == 'refs/heads/main'
+                  || github.ref == 'refs/heads/master')))
     permissions:
       contents: write
       pull-requests: write
@@ -424,8 +507,16 @@ jobs:
             --head "$BRANCH_NAME" \
             --label "dependencies,automerge")
           PR_NUMBER=${PR_URL##*/}
-          git commit --amend --no-edit \
-            --trailer "PR: #$PR_NUMBER" \
-            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PROVENANCE_MESSAGE=$(mktemp)
+          git show -s --format=%B HEAD | awk '
+            lower=tolower($0)
+            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
+            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
+            {print}
+          ' >"$PROVENANCE_MESSAGE"
+          printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
+          git commit --amend -F "$PROVENANCE_MESSAGE"
+          rm -f "$PROVENANCE_MESSAGE"
           git push origin "$BRANCH_NAME" --force-with-lease
           echo "Pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"

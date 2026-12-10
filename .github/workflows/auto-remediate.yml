@@ -4,17 +4,14 @@
 name: Auto-Remediate
 
 # Gate + remediate design:
-# 1. gate job: Bash-Lint completion proceeds immediately; CodeQL completion
-#    waits for Bash-Lint on the same commit so CodeQL data is complete.
-# 2. 90s sleep: CodeQL results take ~90s to reach the alerts API after the
-#    workflow marks complete; without this delay, 0 alerts are returned.
-# 3. shfmt + ShellCheck diff-patches: deterministic safe fixes.
-# 4. CodeQL alert data is summarised deterministically; no model is used
-#    to generate or apply ShellCheck patches.
+# 1. Gate job: only Bash-Lint completion proceeds.
+# 2. shfmt + ShellCheck diff-patches: deterministic safe fixes.
+# 3. CodeQL fixes are owned by the security bundle workflow; this workflow
+#    does not create competing CodeQL remediation PRs.
 
 on:
   workflow_run:
-    workflows: ["CodeQL", "Bash Linting with ShellCheck"]
+    workflows: ["Bash Linting with ShellCheck"]
     types: [completed]
     branches: [main, master]
   schedule:
@@ -36,7 +33,7 @@ permissions:
   security-events: read
 
 concurrency:
-  group: auto-remediate-${{ github.ref }}
+  group: security-remediation-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -51,6 +48,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          OPEN_SECURITY_PRS=$(gh pr list --repo "${{ github.repository }}" --state open --limit 100 \
+            --json number,title,headRefName 2>/dev/null || echo '[]')
+          if jq -e '
+            [.[]? | select(
+              ((.headRefName // "") | startswith("fix/security-autofix-")) or
+              (.title == "fix(security): remediate open CodeQL alerts")
+            )] | length > 0
+          ' <<<"$OPEN_SECURITY_PRS" >/dev/null; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "A security bundle PR is already open – skipping duplicate remediation"
+            exit 0
+          fi
+
           if [[ "${{ github.event_name }}" != "workflow_run" ]]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -60,30 +70,14 @@ jobs:
             echo "Workflow run did not complete successfully – skipping"
             exit 0
           fi
-          SHA="${{ github.event.workflow_run.head_sha }}"
           THIS="${{ github.event.workflow.name }}"
           if [[ "$THIS" == "Bash Linting with ShellCheck" ]]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
-            echo "Bash-Lint completed successfully on $SHA"
+            echo "Bash-Lint completed successfully"
             exit 0
           fi
-          if [[ "$THIS" != "CodeQL" ]]; then
-            echo "proceed=false" >> "$GITHUB_OUTPUT"
-            echo "Unexpected workflow trigger: $THIS"
-            exit 0
-          fi
-          PEER="Bash Linting with ShellCheck"
-          DONE=$(gh run list \
-            --workflow "$PEER" --status success --limit 10 \
-            --json headSha \
-            --jq "[.[] | select(.headSha==\"$SHA\")] | length" 2>/dev/null || echo 0)
-          if [[ "$DONE" -gt 0 ]]; then
-            echo "proceed=true" >> "$GITHUB_OUTPUT"
-            echo "Both scans complete on $SHA"
-          else
-            echo "proceed=false" >> "$GITHUB_OUTPUT"
-            echo "Peer ($PEER) not yet complete on $SHA – skipping"
-          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "Unexpected workflow trigger: $THIS"
 
   remediate:
     name: Collect findings and apply fixes
@@ -211,7 +205,8 @@ jobs:
               file:.most_recent_instance.location.path,
               line:.most_recent_instance.location.start_line,
               end_line:.most_recent_instance.location.end_line,
-              message:.most_recent_instance.message.text
+              message:.most_recent_instance.message.text,
+              html_url:.html_url
             }]" > /tmp/alerts.json 2>/dev/null || echo '[]' > /tmp/alerts.json
           COUNT=$(jq 'length' /tmp/alerts.json)
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
@@ -220,11 +215,54 @@ jobs:
 
       - name: Apply pattern-based CodeQL fixes
         id: codeql_fixes
+        if: false
         run: |
           FIXED=0
+          apply_deterministic_source_fix() {
+            local file="$1"
+            local rule="$2"
+            local line="$3"
+            case "$rule" in
+              py/unused-import)
+                sed -i "${line}d" "$file"
+                ;;
+              py/multiple-definition)
+                sed -i '/^[[:space:]]*last_timestamp[[:space:]]*=/{d;}' "$file"
+                ;;
+              py/redundant-comparison)
+                sed -i 's/elif killcount <= prev_killcount:/else:/g' "$file"
+                ;;
+              cpp/integer-multiplication-cast-to-long)
+                sed -i \
+                  -e 's|size_t tensor_size = 3 \* dst_width \* dst_height;|size_t tensor_size = (size_t)3 * (size_t)dst_width * (size_t)dst_height;|g' \
+                  -e 's|size_t tensor_size = 3 \* d->input_height \* d->input_width;|size_t tensor_size = (size_t)3 * (size_t)d->input_height * (size_t)d->input_width;|g' \
+                  -e 's|size_t input_size = 3 \* model_height \* model_width;|size_t input_size = (size_t)3 * (size_t)model_height * (size_t)model_width;|g' \
+                  -e 's|size_t input_size = 3 \* d->input_height \* d->input_width;|size_t input_size = (size_t)3 * (size_t)d->input_height * (size_t)d->input_width;|g' \
+                  -e 's|dot += a->data\[i\] \* b->data\[i\];|dot += (double)a->data[i] * (double)b->data[i];|g' \
+                  -e 's|norm_a += a->data\[i\] \* a->data\[i\];|norm_a += (double)a->data[i] * (double)a->data[i];|g' \
+                  -e 's|norm_b += b->data\[i\] \* b->data\[i\];|norm_b += (double)b->data[i] * (double)b->data[i];|g' \
+                  -e 's|dot += query\[i\] \* stored\[i\];|dot += (double)query[i] * (double)stored[i];|g' \
+                  -e 's|norm_q += query\[i\] \* query\[i\];|norm_q += (double)query[i] * (double)query[i];|g' \
+                  -e 's|norm_s += stored\[i\] \* stored\[i\];|norm_s += (double)stored[i] * (double)stored[i];|g' \
+                  -e 's|int frame_size = e->frame_rgb->width \* e->frame_rgb->height \* 3;|size_t frame_size = (size_t)e->frame_rgb->width * (size_t)e->frame_rgb->height * 3;|g' \
+                  -e 's|frame->width \* frame->height \* 3|(size_t)frame->width * (size_t)frame->height * 3|g' \
+                  "$file"
+                ;;
+              cpp/guarded-free)
+                perl -0pi -e 's/([ \t]*)if\s*\([^)]*signatures[^)]*\)\s*\{\n[ \t]*free\(([^)]+)\);\n[ \t]*\}/$1free($2);/g; s/([ \t]*)if\s*\([^)]*prev_frame_data[^)]*\)\s*free\(([^)]+)\);/$1free($2);/g' "$file"
+                ;;
+              cpp/world-writable-file-creation)
+                grep -qF '#include <fcntl.h>' "$file" || sed -i '1i#include <fcntl.h>' "$file"
+                grep -qF '#include <sys/stat.h>' "$file" || sed -i '1i#include <sys/stat.h>' "$file"
+                grep -qF '#include <unistd.h>' "$file" || sed -i '1i#include <unistd.h>' "$file"
+                perl -0pi -e 's/FILE\*\s*f\s*=\s*fopen\(db->path,\s*"wb"\);/int db_fd = open(db->path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* f = db_fd >= 0 ? fdopen(db_fd, "wb") : NULL;\nif (f == NULL && db_fd >= 0) close(db_fd);/g; s/FILE\*\s*f\s*=\s*fopen\(output_path,\s*"wb"\);/int output_fd = open(output_path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* f = output_fd >= 0 ? fdopen(output_fd, "wb") : NULL;\nif (f == NULL && output_fd >= 0) close(output_fd);/g; s/FILE\*\s*json\s*=\s*fopen\("output\/highlights\.json",\s*"w"\);/int json_fd = open("output\/highlights.json", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);\nFILE* json = json_fd >= 0 ? fdopen(json_fd, "w") : NULL;\nif (json == NULL && json_fd >= 0) close(json_fd);/g' "$file"
+                ;;
+            esac
+          }
           while IFS= read -r alert; do
             RULE=$(echo "$alert" | jq -r '.rule')
             FILE=$(echo "$alert" | jq -r '.file')
+            LINE=$(echo "$alert" | jq -r '.line // 1')
             [[ ! -f "$FILE" ]] && continue
             case "$RULE" in
               actions/unquoted-env*|actions/insecure-commands*)
@@ -242,6 +280,14 @@ jobs:
                     "$FILE" && FIXED=$((FIXED + 1)) || true
                 fi
                 ;;
+              py/unused-import|py/multiple-definition|py/redundant-comparison|cpp/integer-multiplication-cast-to-long|cpp/world-writable-file-creation|cpp/guarded-free)
+                BEFORE=$(sha256sum "$FILE" | cut -d' ' -f1)
+                apply_deterministic_source_fix "$FILE" "$RULE" "$LINE"
+                AFTER=$(sha256sum "$FILE" | cut -d' ' -f1)
+                if [[ "$BEFORE" != "$AFTER" ]]; then
+                  FIXED=$((FIXED + 1))
+                fi
+                ;;
             esac
           done < <(jq -c '.[]'  /tmp/alerts.json 2>/dev/null || true)
           echo "fixed=$FIXED" >> "$GITHUB_OUTPUT"
@@ -250,7 +296,7 @@ jobs:
       - name: Build deterministic alert summary
         id: ai_hints
         run: |
-          ALERT_LIST=$(jq -r '.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – \(.message)"' \
+          ALERT_LIST=$(jq -r '.[] | "- [\(.severity | ascii_upcase)] [\(.rule)](\(.html_url)) – \(.file):\(.line) – \(.message)"' \
             /tmp/alerts.json 2>/dev/null | head -20 || true)
           echo "alert_list<<EOF" >> "$GITHUB_OUTPUT"
           echo "$ALERT_LIST" >> "$GITHUB_OUTPUT"
@@ -269,9 +315,53 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           BRANCH="fix/auto-remediate-$(date -u +%Y%m%d-%H%M%S)"
+          TRACKING_ISSUE_NUMBER=""
+          TRACKING_ISSUE_URL=""
+          TRACKING_ISSUES=$(gh issue list --repo "$REPO" --state open --limit 100 \
+            --search '"Security Alerts Require Manual Review – Remaining Open Alerts" in:title' \
+            --json number,title,state 2>/dev/null || echo '[]')
+          TRACKING_ISSUE_NUMBER=$(jq -r --arg title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+            '[.[] | select(.title==$title)][0].number // empty' <<<"$TRACKING_ISSUES")
+          if [[ -z "$TRACKING_ISSUE_NUMBER" ]]; then
+            AGGREGATE_ISSUES=$(gh issue list --repo "$REPO" --state open --limit 100 \
+              --search '"Security Alerts Require Manual Review" in:title' \
+              --json number,title,state 2>/dev/null || echo '[]')
+            TRACKING_ISSUE_NUMBER=$(jq -r --arg title "Security Alerts Require Manual Review" \
+              '[.[] | select(.title==$title)][0].number // empty' <<<"$AGGREGATE_ISSUES")
+          fi
+          if [[ -n "$TRACKING_ISSUE_NUMBER" ]]; then
+            TRACKING_ISSUE_URL="https://github.com/$REPO/issues/$TRACKING_ISSUE_NUMBER"
+          fi
+          rewrite_commit_provenance() {
+            local pr_number="$1"
+            local issue_number="$2"
+            local workflow_url="$3"
+            local message_file
+            message_file=$(mktemp)
+            git show -s --format=%B HEAD | awk '
+              {
+                lower = tolower($0)
+                if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+                if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+                lines[++count] = $0
+              }
+              END {
+                while (count > 0 && lines[count] ~ /^[[:space:]]*$/) count--
+                for (i = 1; i <= count; i++) print lines[i]
+              }
+            ' > "$message_file"
+            printf '\nPR: #%s\n' "$pr_number" >> "$message_file"
+            if [[ -n "$issue_number" ]]; then
+              printf 'Tracking issue: #%s\n' "$issue_number" >> "$message_file"
+            fi
+            printf 'Workflow run: %s\n' "$workflow_url" >> "$message_file"
+            git commit --amend -S -F "$message_file"
+            rm -f "$message_file"
+          }
           git checkout -b "$BRANCH"
           git add -A
-          git commit -S -m "fix(security): apply ShellCheck, shfmt and CodeQL remediation"
+          git commit -S \
+            -m "fix(lint): apply ShellCheck and shfmt remediation"
           git push origin "$BRANCH"
           # Prune stale fix/auto-remediate-* remote branches; keep the 5 most recent.
           gh api "repos/${{ github.repository }}/branches" --paginate --jq '.[].name' \
@@ -288,14 +378,11 @@ jobs:
             git push origin --delete "$BRANCH" 2>/dev/null || true
             exit 0
           fi
-          printf 'Automated fixes applied\n\nShellCheck patches: %s file(s) (%s issues)\nshfmt style: %s file(s)\nCodeQL patterns: %s\nOpen alerts: %s\n\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
+          printf 'Automated lint fixes applied\n\nShellCheck patches: %s file(s) (%s issues)\nshfmt style: %s file(s)\n\n%s\n' \
             "${{ steps.shellcheck.outputs.patched }}" \
             "${{ steps.shellcheck.outputs.total }}" \
             "${{ steps.shfmt.outputs.formatted }}" \
-            "${{ steps.codeql_fixes.outputs.fixed }}" \
-            "${{ steps.alerts.outputs.count }}" \
-            "$ALERT_LIST" \
-            "$REPO" > /tmp/pr_body.md
+            "$ALERT_LIST" > /tmp/pr_body.md
           PR_URL=$(gh pr create \
             --repo "${{ github.repository }}" \
             --base main \
@@ -304,33 +391,119 @@ jobs:
             --body-file /tmp/pr_body.md \
             --label "security,automated,automerge")
           PR_NUMBER=${PR_URL##*/}
-          git commit --amend --no-edit \
-            --trailer "PR: #$PR_NUMBER" \
-            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          rewrite_commit_provenance \
+            "$PR_NUMBER" \
+            "${TRACKING_ISSUE_NUMBER:-}" \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           git push origin "$BRANCH" --force-with-lease
 
+          DUPLICATE_PRS=$(gh pr list --repo "$REPO" --state open --limit 100 \
+            --json number,title --jq '[.[] | select(.title=="Auto-Remediation: Security and Lint Fixes")]')
+          while IFS= read -r duplicate_pr; do
+            [[ -n "$duplicate_pr" ]] || continue
+            [[ "$duplicate_pr" == "$PR_NUMBER" ]] && continue
+            gh pr edit "$duplicate_pr" --repo "$REPO" --add-label "stale" 2>/dev/null || true
+            gh pr comment "$duplicate_pr" --repo "$REPO" \
+              --body "Marked stale and superseded by auto-remediation PR #$PR_NUMBER. Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" 2>/dev/null || true
+            gh pr close "$duplicate_pr" --repo "$REPO" --comment "Closed as duplicate of PR #$PR_NUMBER. Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" 2>/dev/null || true
+          done < <(jq -r '.[].number' <<<"$DUPLICATE_PRS")
+
+
       - name: Open tracking issue when nothing could be patched
-        if: steps.changes.outputs.has_changes == 'false' && steps.alerts.outputs.count > 0
+        if: false
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           ALERT_LIST: ${{ steps.ai_hints.outputs.alert_list }}
           REPO: ${{ github.repository }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh label create "security-review" --color "#e11d48" --description "Security alerts requiring manual review" --force 2>/dev/null || true
-          printf 'Open alerts for manual review\n\n%s\n\nhttps://github.com/%s/security/code-scanning\n' \
-            "$ALERT_LIST" "$REPO" > /tmp/issue_body.md
+          gh label create "help-wanted" --color "#008672" --description "Extra attention is needed" --force 2>/dev/null || true
+          gh label create "automerge" --color "#3BEF67" --description "Automatically merge this PR" --force 2>/dev/null || true
+          gh api "repos/$REPO/code-scanning/alerts?state=open&per_page=100" --paginate \
+            --jq '[.[] | {
+              number:.number,
+              rule:.rule.id,
+              severity:.rule.severity,
+              file:.most_recent_instance.location.path,
+              line:.most_recent_instance.location.start_line
+            }]' > /tmp/open-alerts-all.json 2>/dev/null || echo '[]' > /tmp/open-alerts-all.json
 
-          ISSUE_NUMBER=$(gh issue list --state open --label "security-review" \
+          OPEN_ALERT_COUNT=$(jq 'length' /tmp/open-alerts-all.json)
+          AGGREGATES=$(gh issue list --repo "$REPO" --state open --limit 100 \
             --search '"Security Alerts Require Manual Review" in:title' \
-            --json number --jq '.[0].number // empty' 2>/dev/null || true)
+            --json number,title,state)
+          AGGREGATES=$(jq '[.[] | select(.title=="Security Alerts Require Manual Review")]' <<<"$AGGREGATES")
+          CANONICAL_AGGREGATE=$(jq -r '[.[] | select(.state=="OPEN")][0].number // empty' <<<"$AGGREGATES")
 
-          if [[ -n "$ISSUE_NUMBER" ]]; then
-            gh issue edit "$ISSUE_NUMBER" --remove-label "stale" --add-label "security-review,help-wanted" 2>/dev/null || true
-            gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue_body.md
-            echo "Updated tracking issue #$ISSUE_NUMBER with latest alert set"
-          else
-            gh issue create \
-              --title "Security Alerts Require Manual Review" \
-              --label "security-review,help-wanted" \
-              --body-file /tmp/issue_body.md
+          if [[ "$OPEN_ALERT_COUNT" -eq 0 ]]; then
+            while IFS= read -r resolved_issue; do
+              [[ -n "$resolved_issue" ]] || continue
+              gh issue edit "$resolved_issue" --repo "$REPO" --remove-label "stale" 2>/dev/null || true
+              gh issue comment "$resolved_issue" --repo "$REPO" \
+                --body "Resolved: no open CodeQL alerts remain. Workflow run: $WORKFLOW_URL" 2>/dev/null || true
+              gh api --method PATCH "repos/$REPO/issues/$resolved_issue" \
+                -f state='closed' -f state_reason='completed' >/dev/null 2>&1 || true
+            done < <(jq -r '.[].number' <<<"$AGGREGATES")
+          elif [[ -n "$CANONICAL_AGGREGATE" ]]; then
+            printf -v ALERT_SNAPSHOT '## Security alert snapshot\n\nObserved %s open CodeQL alert(s) by workflow run %s:\n\n%s\n' \
+              "$OPEN_ALERT_COUNT" "$WORKFLOW_URL" \
+              "$(jq -r '.[] | "- [\(.severity | ascii_upcase)] \(.rule) – \(.file):\(.line) – https://github.com/'"$REPO"'/security/code-scanning/\(.number)"' /tmp/open-alerts-all.json)"
+
+            REPLACEMENTS=$(gh issue list --repo "$REPO" --state open --limit 100 \
+              --search '"Security Alerts Require Manual Review – Remaining Open Alerts" in:title' \
+              --json number,title,state,body)
+            REPLACEMENT=$(jq -r '[.[] | select(.title=="Security Alerts Require Manual Review – Remaining Open Alerts")][0].number // empty' <<<"$REPLACEMENTS")
+
+            if [[ -z "$REPLACEMENT" ]]; then
+              printf -v REPLACEMENT_BODY '## Security alerts require manual review\n\n<!-- dev-control:security-tracking type="replacement" -->\n\n%s\n' "$ALERT_SNAPSHOT"
+              if ISSUE_URL=$(gh issue create \
+                --repo "$REPO" \
+                --title "Security Alerts Require Manual Review – Remaining Open Alerts" \
+                --label "security-review,help-wanted,automerge" \
+                --body "$REPLACEMENT_BODY"); then
+                REPLACEMENT="${ISSUE_URL##*/}"
+                echo "Created replacement issue #$REPLACEMENT for $OPEN_ALERT_COUNT remaining alert(s)"
+              else
+                echo "::error::Could not create replacement issue"
+                exit 1
+              fi
+            else
+              gh issue edit "$REPLACEMENT" --repo "$REPO" \
+                --remove-label "stale" \
+                --add-label "security-review,help-wanted,automerge" 2>/dev/null || true
+              gh issue comment "$REPLACEMENT" --repo "$REPO" --body "$ALERT_SNAPSHOT" 2>/dev/null || true
+            fi
+
+            gh issue view "$CANONICAL_AGGREGATE" --repo "$REPO" --json title,body,comments > /tmp/aggregate-history.json
+            jq -r --arg run "$WORKFLOW_URL" --arg replacement "$REPLACEMENT" --arg repo "$REPO" '
+              "## Consolidated tracking archive\n\n" +
+              "<!-- dev-control:security-consolidation -->\n\n" +
+              "This aggregate issue is stale and superseded by replacement issue #" + $replacement +
+              " (https://github.com/" + $repo + "/issues/" + $replacement + ").\n\n" +
+              "### Original title\n\n" + (.title // "") + "\n\n" +
+              "### Original description\n\n" + ((.body // "") | tostring) + "\n\n" +
+              "### Original comments\n\n" +
+              ([.comments[]? |
+                "#### Comment by @" + ((.author.login // "unknown") | tostring) +
+                " at " + ((.createdAt // "") | tostring) + "\n\n" +
+                ((.body // "") | tostring)
+              ] | join("\n\n")) +
+              "\n\nWorkflow run: " + $run
+            ' /tmp/aggregate-history.json > /tmp/aggregate-archive.md
+
+            gh issue edit "$CANONICAL_AGGREGATE" --repo "$REPO" --add-label "stale" 2>/dev/null || true
+            gh issue comment "$CANONICAL_AGGREGATE" --repo "$REPO" --body-file /tmp/aggregate-archive.md 2>/dev/null || true
+            gh api --method PATCH "repos/$REPO/issues/$CANONICAL_AGGREGATE" \
+              -f state='closed' -f state_reason='completed' >/dev/null 2>&1 || true
+
+            while IFS= read -r duplicate; do
+              [[ -n "$duplicate" ]] || continue
+              [[ "$duplicate" == "$CANONICAL_AGGREGATE" ]] && continue
+              gh issue edit "$duplicate" --repo "$REPO" --add-label "stale" 2>/dev/null || true
+              gh issue comment "$duplicate" --repo "$REPO" \
+                --body "Marked stale and superseded by replacement issue #$REPLACEMENT. Workflow run: $WORKFLOW_URL" 2>/dev/null || true
+              gh api --method PATCH "repos/$REPO/issues/$duplicate" \
+                -f state='closed' -f state_reason='duplicate' >/dev/null 2>&1 || true
+            done < <(jq -r '.[].number' <<<"$AGGREGATES")
           fi

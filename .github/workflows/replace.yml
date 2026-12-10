@@ -178,9 +178,17 @@ jobs:
             --head "$BRANCH_NAME" \
             --label "automerge")
           PR_NUMBER=${PR_URL##*/}
-          git commit --amend --no-edit \
-            --trailer "PR: #$PR_NUMBER" \
-            --trailer "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PROVENANCE_MESSAGE=$(mktemp)
+          git show -s --format=%B HEAD | awk '
+            lower=tolower($0)
+            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
+            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
+            {print}
+          ' >"$PROVENANCE_MESSAGE"
+          printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
+          git commit --amend -F "$PROVENANCE_MESSAGE"
+          rm -f "$PROVENANCE_MESSAGE"
           git push origin "$BRANCH_NAME" --force-with-lease
           
           echo "✅ Pull request created successfully"
