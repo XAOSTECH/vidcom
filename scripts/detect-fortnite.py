@@ -387,7 +387,7 @@ def main():
                         events.append((ts, f"KILLCOUNT_{killcount}"))
                     pending = None
                     stable_samples = 0
-            elif killcount <= prev_killcount:
+            else:
                 pending = None
                 stable_samples = 0
         prev_killcount = killcount if killcount is not None else prev_killcount
