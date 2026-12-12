@@ -212,7 +212,7 @@ static float* preprocess_image(
     int src_width, int src_height,
     int dst_width, int dst_height
 ) {
-    size_t tensor_size = 3 * dst_width * dst_height;
+    size_t tensor_size = (size_t)3 * (size_t)dst_width * (size_t)dst_height;
     float* tensor = malloc(tensor_size * sizeof(float));
     if (tensor == NULL) return NULL;
     
@@ -279,7 +279,7 @@ int vidcom_classifier_predict(
     }
     
     /* Create input tensor */
-    size_t input_size = 3 * model_height * model_width;
+    size_t input_size = (size_t)3 * (size_t)model_height * (size_t)model_width;
     OrtValue* input_value = NULL;
     OrtStatus* status = g_ort->CreateTensorWithDataAsOrtValue(
         c->memory_info,
@@ -435,9 +435,9 @@ float vidcom_features_similarity(
     /* Cosine similarity */
     double dot = 0, norm_a = 0, norm_b = 0;
     for (size_t i = 0; i < a->length; i++) {
-        dot += a->data[i] * b->data[i];
-        norm_a += a->data[i] * a->data[i];
-        norm_b += b->data[i] * b->data[i];
+        dot += (double)a->data[i] * (double)b->data[i];
+        norm_a += (double)a->data[i] * (double)a->data[i];
+        norm_b += (double)b->data[i] * (double)b->data[i];
     }
     
     if (norm_a == 0 || norm_b == 0) {
