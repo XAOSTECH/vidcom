@@ -313,7 +313,7 @@ int vidcom_extractor_next_frame(vidcom_extractor_t* e, vidcom_frame_t* out) {
             return -1;
         }
         
-        while (ret >= 0) {
+        while (1) {
             ret = avcodec_receive_frame(e->codec_ctx, e->frame);
             if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
                 break;
