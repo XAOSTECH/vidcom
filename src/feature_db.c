@@ -246,9 +246,9 @@ static float compute_similarity(
     double dot = 0, norm_q = 0, norm_s = 0;
     
     for (size_t i = 0; i < dim; i++) {
-        dot += query[i] * stored[i];
-        norm_q += query[i] * query[i];
-        norm_s += stored[i] * stored[i];
+        dot += (double)query[i] * (double)stored[i];
+        norm_q += (double)query[i] * (double)query[i];
+        norm_s += (double)stored[i] * (double)stored[i];
     }
     
     if (norm_q == 0 || norm_s == 0) return 0;
