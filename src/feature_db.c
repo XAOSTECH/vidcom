@@ -121,9 +121,7 @@ void vidcom_feature_db_close(vidcom_feature_db_t* db) {
     
     /* Free game data */
     for (uint32_t i = 0; i < db->header.num_games; i++) {
-        if (db->games[i].signatures) {
-            free(db->games[i].signatures);
-        }
+        free(db->games[i].signatures);
     }
     
     free(db->games);
@@ -374,9 +372,7 @@ int vidcom_feature_db_delete_game(vidcom_feature_db_t* db, int game_id) {
     }
     
     /* Free signatures */
-    if (db->games[game_id].signatures) {
-        free(db->games[game_id].signatures);
-    }
+    free(db->games[game_id].signatures);
     
     /* Shift remaining games */
     for (uint32_t i = game_id; i < db->header.num_games - 1; i++) {
