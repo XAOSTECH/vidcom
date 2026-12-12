@@ -1,3 +1,6 @@
+#include <unistd.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 /*
  * frame_extract.c - FFmpeg-based frame extraction implementation
  */
@@ -515,7 +518,9 @@ int vidcom_frame_save(
     }
     
     if (ret >= 0) {
-        FILE* f = fopen(output_path, "wb");
+        int output_fd = open(output_path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+FILE* f = output_fd >= 0 ? fdopen(output_fd, "wb") : NULL;
+if (f == NULL && output_fd >= 0) close(output_fd);
         if (f) {
             fwrite(pkt->data, 1, pkt->size, f);
             fclose(f);
