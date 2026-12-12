@@ -1,3 +1,6 @@
+#include <unistd.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 /*
  * main.c - VIDCOM pipeline orchestrator
  * 
@@ -469,7 +472,9 @@ static int cmd_highlights(int argc, char** argv) {
         }
         
         /* Write JSON output */
-        FILE* json = fopen("output/highlights.json", "w");
+        int json_fd = open("output/highlights.json", O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+FILE* json = json_fd >= 0 ? fdopen(json_fd, "w") : NULL;
+if (json == NULL && json_fd >= 0) close(json_fd);
         if (json != NULL) {
             fprintf(json, "{\n");
             fprintf(json, "  \"video\": \"%s\",\n", video_path);
