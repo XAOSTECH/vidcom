@@ -10,9 +10,15 @@ name: Validate PR for Automerge
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pull_number:
+        description: 'Open pull request number to revalidate'
+        required: true
+        type: string
 
 concurrency:
-  group: validate-pr-${{ github.repository }}-${{ github.event.pull_request.number }}
+  group: validate-pr-${{ github.repository }}-${{ github.event.pull_request.number || inputs.pull_number || 'manual' }}
   cancel-in-progress: true
 
 permissions:
@@ -32,15 +38,30 @@ jobs:
       - name: Validate PR author and labels
         id: check
         uses: actions/github-script@v9
+        env:
+          PULL_NUMBER: ${{ github.event.inputs.pull_number || '' }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            const prNumber = context.payload.pull_request.number;
-            const author = context.payload.pull_request.user.login;
-            const labels = context.payload.pull_request.labels.map(l => l.name);
-            const headRef = context.payload.pull_request.head.ref || '';
-            const authorAssociation = context.payload.pull_request.author_association || '';
-            const isDraft = context.payload.pull_request.draft === true;
+            let prNumber = context.payload.pull_request ? context.payload.pull_request.number : parseInt(process.env.PULL_NUMBER || '', 10);
+            if (!Number.isInteger(prNumber)) {
+              core.setFailed('A numeric pull_number is required for workflow_dispatch revalidation');
+              return;
+            }
+            let pr = context.payload.pull_request || null;
+            if (!pr) {
+              const response = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              pr = response.data;
+            }
+            const author = pr.user.login;
+            const labels = pr.labels.map(l => l.name);
+            const headRef = pr.head.ref || '';
+            const headSha = pr.head.sha || '';
+            const baseRef = pr.base.ref || '';
+            const headLabel = pr.head.label || '';
+            const title = pr.title || '';
+            const authorAssociation = pr.author_association || '';
+            const isDraft = pr.draft === true;
             
             // Validation logic (same as automerge guard)
             const isBotAuthor = (login) => {
@@ -90,6 +111,10 @@ jobs:
             core.setOutput('should_merge', String(shouldMerge));
             core.setOutput('pr_number', String(prNumber));
             core.setOutput('reason', reason);
+            core.setOutput('head_sha', headSha);
+            core.setOutput('base_ref', baseRef);
+            core.setOutput('head_label', headLabel);
+            core.setOutput('title', title);
             
             if (shouldMerge) {
               core.info(`✅ PR #${prNumber} validated: ${reason}`);
@@ -100,10 +125,16 @@ jobs:
       - name: Wait for required CI checks
         if: steps.check.outputs.should_merge == 'true'
         uses: actions/github-script@v9
+        env:
+          HEAD_SHA: ${{ steps.check.outputs.head_sha }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            const sha = context.payload.pull_request.head.sha;
+            const sha = process.env.HEAD_SHA || context.payload.pull_request?.head?.sha || '';
+            if (!sha) {
+              core.setFailed('Pull request head SHA is unavailable');
+              return;
+            }
             const timeoutMs = 15 * 60 * 1000;
             const pollMs = 30 * 1000;
 
@@ -153,8 +184,14 @@ jobs:
                 break;
               }
 
+              const isCheckFinished = (run) =>
+                run.status === 'completed' ||
+                !!run.conclusion ||
+                !!run.completed_at;
+
               const failed = relevant.filter(r =>
-                r.status === 'completed' &&
+                isCheckFinished(r) &&
+                r.conclusion != null &&
                 !['success', 'neutral', 'skipped'].includes(r.conclusion)
               );
               if (failed.length > 0) {
@@ -162,7 +199,7 @@ jobs:
                 throw new Error(`Required checks did not pass: ${names}`);
               }
 
-              const pending = relevant.filter(r => r.status !== 'completed');
+              const pending = relevant.filter(r => !isCheckFinished(r));
               if (pending.length === 0) {
                 core.info(`All ${relevant.length} required check(s) passed ✓`);
                 break;
@@ -181,10 +218,10 @@ jobs:
         env:
           PR_NUMBER: ${{ steps.check.outputs.pr_number }}
           REASON: ${{ steps.check.outputs.reason }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_LABEL: ${{ github.event.pull_request.head.label }}
-          TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ steps.check.outputs.head_sha }}
+          BASE_REF: ${{ steps.check.outputs.base_ref }}
+          HEAD_LABEL: ${{ steps.check.outputs.head_label }}
+          TITLE: ${{ steps.check.outputs.title }}
         run: |
           mkdir -p ./pr-validation
           echo "$PR_NUMBER" > ./pr-validation/NUMBER

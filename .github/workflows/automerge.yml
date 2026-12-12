@@ -31,7 +31,7 @@ permissions:
   issues: write
   checks: write
   statuses: read
-  actions: read
+  actions: write
 
 jobs:
   # Download and verify validation artifact
@@ -214,6 +214,57 @@ jobs:
                 const isLabel = labels.includes('automerge');
                 const isTrustedAuthor =
                   isDependabot || isRepoOwner || isCloudflare || isPages || isGitHubActions;
+
+                const { data: checkData } = await github.rest.checks.listForRef({
+                  owner,
+                  repo,
+                  ref: pr.head.sha,
+                  per_page: 100,
+                });
+                const failedChecks = checkData.check_runs.filter(run =>
+                  run.status === 'completed' &&
+                  run.name !== 'Validate PR eligibility' &&
+                  run.app?.slug !== 'cloudflare-workers-and-pages' &&
+                  !['success', 'neutral', 'skipped'].includes(run.conclusion)
+                );
+                if (failedChecks.length > 0) {
+                  let revalidationPending = false;
+                  try {
+                    const { data: revalidationRuns } = await github.rest.actions.listWorkflowRuns({
+                      owner,
+                      repo,
+                      workflow_id: 'validate-pr.yml',
+                      head_sha: pr.head.sha,
+                      per_page: 50,
+                    });
+                    revalidationPending = revalidationRuns.workflow_runs.some(run =>
+                      run.status === 'queued' ||
+                      run.status === 'in_progress' ||
+                      run.status === 'waiting' ||
+                      run.status === 'requested' ||
+                      run.status === 'pending'
+                    );
+                  } catch (error) {
+                    core.warning(`Could not inspect existing validation runs for PR #${prNum}: ${error.message}`);
+                  }
+                  if (!revalidationPending) {
+                    try {
+                      await github.rest.actions.createWorkflowDispatch({
+                        owner,
+                        repo,
+                        workflow_id: 'validate-pr.yml',
+                        ref: pr.base.ref,
+                        inputs: { pull_number: String(prNum) },
+                      });
+                      core.info(`PR #${prNum} failed checks; dispatched Validate PR revalidation`);
+                    } catch (error) {
+                      core.warning(`Could not dispatch Validate PR revalidation for PR #${prNum}: ${error.message}`);
+                    }
+                  } else {
+                    core.info(`PR #${prNum} already has a Validate PR revalidation pending`);
+                  }
+                  continue;
+                }
 
                 if (isBotAuthor(author)) {
                   validPRs.push(prNum);
@@ -647,23 +698,69 @@ jobs:
               core.setFailed('Invalid PR number from validation artifact');
               return;
             }
-            const pr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-            const author = pr.data.user && pr.data.user.login;
-            let mergeSha = pr.data.head.sha;
-            if (pr.data.draft || pr.data.state !== 'open') {
+            const isTransientRestError = (error) => {
+              const status = Number(error && error.status || 0);
+              const code = error && error.cause && error.cause.code;
+              const message = String(error && error.message || '');
+              return status >= 500 ||
+                status === 429 ||
+                ['UND_ERR_SOCKET', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes(code) ||
+                /other side closed|socket hang up|fetch failed|network/i.test(message);
+            };
+            const restWithRetry = async (operation, description, attempts = 4) => {
+              let lastError;
+              for (let attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                  return await operation();
+                } catch (error) {
+                  lastError = error;
+                  if (!isTransientRestError(error) || attempt === attempts) throw error;
+                  const delayMs = 1000 * (2 ** (attempt - 1));
+                  core.warning(`Transient GitHub API failure for ${description}: ${error.message}. Retrying in ${delayMs}ms (${attempt}/${attempts - 1})`);
+                  await new Promise(resolve => setTimeout(resolve, delayMs));
+                }
+              }
+              throw lastError;
+            };
+            const mergePullRequest = async (mergeOptions) => {
+              try {
+                return await restWithRetry(
+                  () => github.rest.pulls.merge(mergeOptions),
+                  `merge PR #${mergeOptions.pull_number}`
+                );
+              } catch (error) {
+                try {
+                  const fresh = await restWithRetry(
+                    () => github.rest.pulls.get({ owner, repo, pull_number: mergeOptions.pull_number }),
+                    `verify PR #${mergeOptions.pull_number} after dropped merge response`
+                  );
+                  if (fresh.data.merged) return { alreadyMerged: true };
+                } catch (verificationError) {
+                  core.warning(`Could not verify PR #${mergeOptions.pull_number} after merge response failure: ${verificationError.message}`);
+                }
+                throw error;
+              }
+            };
+            const pr = (await restWithRetry(
+              () => github.rest.pulls.get({ owner, repo, pull_number: prNumber }),
+              `PR #${prNumber} metadata`
+            )).data;
+            const author = pr.user && pr.user.login;
+            let mergeSha = pr.head.sha;
+            if (pr.draft || pr.state !== 'open') {
               core.info(`Skipping PR #${prNumber}: draft or not open`);
               core.setOutput('merged_pr_numbers', '[]');
               return;
             }
-            if (['DIRTY', 'DRAFT'].includes(pr.data.merge_state_status)) {
-              core.warning(`Skipping PR #${prNumber}: merge state ${pr.data.merge_state_status}`);
+            if (['DIRTY', 'DRAFT'].includes(pr.merge_state_status)) {
+              core.warning(`Skipping PR #${prNumber}: merge state ${pr.merge_state_status}`);
               core.setOutput('merged_pr_numbers', '[]');
               return;
             }
             const isCopilot =
-              pr.data.draft !== true &&
-              /^copilot\//i.test(pr.data.head.ref || '') &&
-              (/^(?:OWNER|MEMBER|COLLABORATOR)$/i.test(pr.data.author_association || '') ||
+              pr.draft !== true &&
+              /^copilot\//i.test(pr.head.ref || '') &&
+              (/^(?:OWNER|MEMBER|COLLABORATOR)$/i.test(pr.author_association || '') ||
                 /^(?:copilot-swe-agent\[bot\]|github-agentic-autofix\[bot\])$/i.test(author || ''));
 
             if (isCopilot) {
@@ -692,21 +789,21 @@ jobs:
               const rewrittenRef = await github.rest.git.getRef({
                 owner,
                 repo,
-                ref: `heads/${pr.data.head.ref}`,
+                ref: `heads/${pr.head.ref}`,
               });
               const rewrittenSha = rewrittenRef.data.object.sha;
               if (rewrittenSha !== rewriteEntry.new_head_sha) {
                 core.setFailed(`Copilot branch ref changed after history rewrite for PR #${prNumber}; expected ${rewriteEntry.new_head_sha}, got ${rewrittenSha}`);
                 return;
               }
-              if (pr.data.head.sha !== rewriteEntry.old_head_sha &&
-                  pr.data.head.sha !== rewriteEntry.new_head_sha) {
-                core.setFailed(`Copilot PR #${prNumber} changed to unexpected SHA ${pr.data.head.sha}`);
+              if (pr.head.sha !== rewriteEntry.old_head_sha &&
+                  pr.head.sha !== rewriteEntry.new_head_sha) {
+                core.setFailed(`Copilot PR #${prNumber} changed to unexpected SHA ${pr.head.sha}`);
                 return;
               }
               mergeSha = rewrittenSha;
-            } else if (expectedHead && pr.data.head.sha !== expectedHead) {
-              core.warning(`Head SHA changed for PR #${prNumber}; expected ${expectedHead}, got ${pr.data.head.sha}. Waiting for a new validation artifact.`);
+            } else if (expectedHead && pr.head.sha !== expectedHead) {
+              core.warning(`Head SHA changed for PR #${prNumber}; expected ${expectedHead}, got ${pr.head.sha}. Waiting for a new validation artifact.`);
               core.setOutput('merged_pr_numbers', '[]');
               return;
             }
@@ -716,7 +813,10 @@ jobs:
               const pollMs = 30 * 1000;
               const deadline = Date.now() + timeoutMs;
               while (true) {
-                const fresh = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+                const fresh = await restWithRetry(
+                  () => github.rest.pulls.get({ owner, repo, pull_number: prNumber }),
+                  `PR #${prNumber} merge gate state`
+                );
                 if (fresh.data.state !== 'open' || fresh.data.draft) return false;
                 if (['DIRTY', 'DRAFT'].includes(fresh.data.merge_state_status) ||
                     (fresh.data.mergeable === false && fresh.data.merge_state_status === 'DIRTY')) {
@@ -727,12 +827,15 @@ jobs:
                 if (blockedStates.has(fresh.data.merge_state_status)) {
                   core.info(`PR #${prNumber} merge state: ${fresh.data.merge_state_status}; waiting before merge`);
                 }
-                const { data: checkData } = await github.rest.checks.listForRef({
-                  owner,
-                  repo,
-                  ref: sha,
-                  per_page: 100,
-                });
+                const { data: checkData } = await restWithRetry(
+                  () => github.rest.checks.listForRef({
+                    owner,
+                    repo,
+                    ref: sha,
+                    per_page: 100,
+                  }),
+                  `check runs for PR #${prNumber}`
+                );
                 const relevant = checkData.check_runs.filter(run =>
                   run.name !== 'Validate PR eligibility' &&
                   run.app?.slug !== 'cloudflare-workers-and-pages'
@@ -765,38 +868,6 @@ jobs:
               return;
             }
 
-            const attemptCheckName = 'dev-control/automerge-attempt';
-            try {
-              const { data: attemptChecks } = await github.rest.checks.listForRef({
-                owner,
-                repo,
-                ref: mergeSha,
-                per_page: 100,
-              });
-              if (attemptChecks.check_runs.some(run => run.name === attemptCheckName)) {
-                core.info(`Skipping PR #${prNumber}: merge was already attempted for head SHA ${mergeSha}`);
-                core.setOutput('merged_pr_numbers', '[]');
-                return;
-              }
-              await github.rest.checks.create({
-                owner,
-                repo,
-                name: attemptCheckName,
-                head_sha: mergeSha,
-                status: 'completed',
-                conclusion: 'neutral',
-                output: {
-                  title: 'Automerge attempt recorded',
-                  summary: `This head SHA is suppressed from repeated merge attempts for PR #${prNumber}.`,
-                },
-                details_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
-              });
-            } catch (error) {
-              core.warning(`Could not record the merge-attempt guard for PR #${prNumber}; merge skipped: ${error.message}`);
-              core.setOutput('merged_pr_numbers', '[]');
-              return;
-            }
-
             const automated =
               isCopilot ||
               author === 'dependabot[bot]' ||
@@ -810,31 +881,68 @@ jobs:
               author === 'github-pages-deploy-action[bot]' ||
               author === 'cloudflare-workers-and-pages[bot]';
             if (automated) {
+              let merged = false;
               try {
-                await github.rest.pulls.merge({
+                await mergePullRequest({
                   owner,
                   repo,
                   pull_number: prNumber,
                   sha: mergeSha,
                   merge_method: 'rebase',
                 });
-                core.setOutput('merged_pr_numbers', JSON.stringify([prNumber]));
                 core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
-              } catch (error) {
-                core.warning(`Merge API skipped PR #${prNumber}: ${error.message}`);
+                merged = true;
+              } catch (rebaseError) {
+                core.warning(`Rebase merge skipped PR #${prNumber}: ${rebaseError.message}`);
+                try {
+                  await mergePullRequest({
+                    owner,
+                    repo,
+                    pull_number: prNumber,
+                    sha: mergeSha,
+                    merge_method: 'merge',
+                    commit_title: `Merge pull request #${prNumber} from ${pr.head.label}`,
+                    commit_message: `${pr.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                  });
+                  core.info(`✅ Merged automated PR #${prNumber} with merge fallback (${author})`);
+                  merged = true;
+                } catch (mergeError) {
+                  core.warning(`Merge fallback skipped PR #${prNumber}: ${mergeError.message}`);
+                }
+              }
+              if (!merged) {
                 core.setOutput('merged_pr_numbers', '[]');
+                return;
+              }
+              core.setOutput('merged_pr_numbers', JSON.stringify([prNumber]));
+              try {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'dev-control/automerge-attempt',
+                  head_sha: mergeSha,
+                  status: 'completed',
+                  conclusion: 'success',
+                  output: {
+                    title: 'Automerge merge completed',
+                    summary: `PR #${prNumber} was merged successfully for head SHA ${mergeSha}.`,
+                  },
+                  details_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+                });
+              } catch (error) {
+                core.warning(`Could not record the successful merge marker for PR #${prNumber}: ${error.message}`);
               }
             } else {
               core.setOutput('merged_pr_numbers', '[]');
               try {
-                await github.rest.pulls.merge({
+                await mergePullRequest({
                   owner,
                   repo,
                   pull_number: prNumber,
-                  sha: pr.data.head.sha,
+                  sha: pr.head.sha,
                   merge_method: 'merge',
-                  commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
-                  commit_message: `${pr.data.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                  commit_title: `Merge pull request #${prNumber} from ${pr.head.label}`,
+                  commit_message: `${pr.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
                 });
                 core.info(`✅ Merged human PR #${prNumber} via workflow_run artifact validation`);
               } catch (error) {
@@ -855,25 +963,71 @@ jobs:
             const prNumbers = JSON.parse(process.env.PR_NUMBERS_MULTI || '[]');
             const rewriteMap = JSON.parse(process.env.COPILOT_REWRITE_MAP || '[]');
             const mergedPrNumbers = [];
+            const isTransientRestError = (error) => {
+              const status = Number(error && error.status || 0);
+              const code = error && error.cause && error.cause.code;
+              const message = String(error && error.message || '');
+              return status >= 500 ||
+                status === 429 ||
+                ['UND_ERR_SOCKET', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes(code) ||
+                /other side closed|socket hang up|fetch failed|network/i.test(message);
+            };
+            const restWithRetry = async (operation, description, attempts = 4) => {
+              let lastError;
+              for (let attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                  return await operation();
+                } catch (error) {
+                  lastError = error;
+                  if (!isTransientRestError(error) || attempt === attempts) throw error;
+                  const delayMs = 1000 * (2 ** (attempt - 1));
+                  core.warning(`Transient GitHub API failure for ${description}: ${error.message}. Retrying in ${delayMs}ms (${attempt}/${attempts - 1})`);
+                  await new Promise(resolve => setTimeout(resolve, delayMs));
+                }
+              }
+              throw lastError;
+            };
+            const mergePullRequest = async (mergeOptions) => {
+              try {
+                return await restWithRetry(
+                  () => github.rest.pulls.merge(mergeOptions),
+                  `merge PR #${mergeOptions.pull_number}`
+                );
+              } catch (error) {
+                try {
+                  const fresh = await restWithRetry(
+                    () => github.rest.pulls.get({ owner, repo, pull_number: mergeOptions.pull_number }),
+                    `verify PR #${mergeOptions.pull_number} after dropped merge response`
+                  );
+                  if (fresh.data.merged) return { alreadyMerged: true };
+                } catch (verificationError) {
+                  core.warning(`Could not verify PR #${mergeOptions.pull_number} after merge response failure: ${verificationError.message}`);
+                }
+                throw error;
+              }
+            };
             for (const raw of prNumbers) {
               const prNumber = parseInt(String(raw), 10);
               if (!Number.isInteger(prNumber)) continue;
-              const pr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-              const author = pr.data.user && pr.data.user.login;
-              let mergeSha = pr.data.head.sha;
-              if (pr.data.draft || pr.data.state !== 'open') {
+              const pr = (await restWithRetry(
+                () => github.rest.pulls.get({ owner, repo, pull_number: prNumber }),
+                `PR #${prNumber} metadata`
+              )).data;
+              const author = pr.user && pr.user.login;
+              let mergeSha = pr.head.sha;
+              if (pr.draft || pr.state !== 'open') {
                 core.info(`Skipping PR #${prNumber}: draft or not open`);
                 continue;
               }
-              if (['DIRTY', 'DRAFT'].includes(pr.data.merge_state_status)) {
-                core.warning(`Skipping PR #${prNumber}: merge state ${pr.data.merge_state_status}`);
+              if (['DIRTY', 'DRAFT'].includes(pr.merge_state_status)) {
+                core.warning(`Skipping PR #${prNumber}: merge state ${pr.merge_state_status}`);
                 continue;
               }
               const rewriteEntry = rewriteMap.find(entry => entry.number === prNumber);
               const isCopilot =
-                pr.data.draft !== true &&
-                /^copilot\//i.test(pr.data.head.ref || '') &&
-                (/^(?:OWNER|MEMBER|COLLABORATOR)$/i.test(pr.data.author_association || '') ||
+                pr.draft !== true &&
+                /^copilot\//i.test(pr.head.ref || '') &&
+                (/^(?:OWNER|MEMBER|COLLABORATOR)$/i.test(pr.author_association || '') ||
                   /^(?:copilot-swe-agent\[bot\]|github-agentic-autofix\[bot\])$/i.test(author || ''));
               if (isCopilot) {
                 if (!rewriteEntry) {
@@ -899,16 +1053,16 @@ jobs:
                 const rewrittenRef = await github.rest.git.getRef({
                   owner,
                   repo,
-                  ref: `heads/${pr.data.head.ref}`,
+                  ref: `heads/${pr.head.ref}`,
                 });
                 const rewrittenSha = rewrittenRef.data.object.sha;
                 if (rewrittenSha !== rewriteEntry.new_head_sha) {
                   core.setFailed(`Copilot branch ref changed after history rewrite for PR #${prNumber}; expected ${rewriteEntry.new_head_sha}, got ${rewrittenSha}`);
                   continue;
                 }
-                if (pr.data.head.sha !== rewriteEntry.old_head_sha &&
-                    pr.data.head.sha !== rewriteEntry.new_head_sha) {
-                  core.setFailed(`Copilot PR #${prNumber} changed to unexpected SHA ${pr.data.head.sha}`);
+                if (pr.head.sha !== rewriteEntry.old_head_sha &&
+                    pr.head.sha !== rewriteEntry.new_head_sha) {
+                  core.setFailed(`Copilot PR #${prNumber} changed to unexpected SHA ${pr.head.sha}`);
                   continue;
                 }
                 mergeSha = rewrittenSha;
@@ -918,7 +1072,10 @@ jobs:
                 const pollMs = 30 * 1000;
                 const deadline = Date.now() + timeoutMs;
                 while (true) {
-                  const fresh = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+                  const fresh = await restWithRetry(
+                    () => github.rest.pulls.get({ owner, repo, pull_number: prNumber }),
+                    `PR #${prNumber} merge gate state`
+                  );
                   if (fresh.data.state !== 'open' || fresh.data.draft) return false;
                   if (['DIRTY', 'DRAFT'].includes(fresh.data.merge_state_status) ||
                       (fresh.data.mergeable === false && fresh.data.merge_state_status === 'DIRTY')) return false;
@@ -926,12 +1083,15 @@ jobs:
                   if (blockedStates.has(fresh.data.merge_state_status)) {
                     core.info(`PR #${prNumber} merge state: ${fresh.data.merge_state_status}; waiting before merge`);
                   }
-                  const { data: checkData } = await github.rest.checks.listForRef({
-                    owner,
-                    repo,
-                    ref: sha,
-                    per_page: 100,
-                  });
+                  const { data: checkData } = await restWithRetry(
+                    () => github.rest.checks.listForRef({
+                      owner,
+                      repo,
+                      ref: sha,
+                      per_page: 100,
+                    }),
+                    `check runs for PR #${prNumber}`
+                  );
                   const relevant = checkData.check_runs.filter(run =>
                     run.name !== 'Validate PR eligibility' &&
                     run.app?.slug !== 'cloudflare-workers-and-pages'
@@ -956,35 +1116,6 @@ jobs:
                 core.info(`Skipping merge attempt for PR #${prNumber}; merge gate is not ready`);
                 continue;
               }
-              const attemptCheckName = 'dev-control/automerge-attempt';
-              try {
-                const { data: attemptChecks } = await github.rest.checks.listForRef({
-                  owner,
-                  repo,
-                  ref: mergeSha,
-                  per_page: 100,
-                });
-                if (attemptChecks.check_runs.some(run => run.name === attemptCheckName)) {
-                  core.info(`Skipping PR #${prNumber}: merge was already attempted for head SHA ${mergeSha}`);
-                  continue;
-                }
-                await github.rest.checks.create({
-                  owner,
-                  repo,
-                  name: attemptCheckName,
-                  head_sha: mergeSha,
-                  status: 'completed',
-                  conclusion: 'neutral',
-                  output: {
-                    title: 'Automerge attempt recorded',
-                    summary: `This head SHA is suppressed from repeated merge attempts for PR #${prNumber}.`,
-                  },
-                  details_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
-                });
-              } catch (error) {
-                core.warning(`Could not record the merge-attempt guard for PR #${prNumber}; merge skipped: ${error.message}`);
-                continue;
-              }
               const automated =
                 isCopilot ||
                 author === 'dependabot[bot]' ||
@@ -998,29 +1129,65 @@ jobs:
                 author === 'github-pages-deploy-action[bot]' ||
                 author === 'cloudflare-workers-and-pages[bot]';
               if (automated) {
+                let merged = false;
                 try {
-                  await github.rest.pulls.merge({
+                  await mergePullRequest({
                     owner,
                     repo,
                     pull_number: prNumber,
                     sha: mergeSha,
                     merge_method: 'rebase',
                   });
-                  mergedPrNumbers.push(prNumber);
                   core.info(`✅ Rebased automated PR #${prNumber} (${author}) without a merge commit`);
-                } catch (error) {
-                  core.warning(`Merge API skipped PR #${prNumber}: ${error.message}`);
+                  merged = true;
+                } catch (rebaseError) {
+                  core.warning(`Rebase merge skipped PR #${prNumber}: ${rebaseError.message}`);
+                  try {
+                    await mergePullRequest({
+                      owner,
+                      repo,
+                      pull_number: prNumber,
+                      sha: mergeSha,
+                      merge_method: 'merge',
+                      commit_title: `Merge pull request #${prNumber} from ${pr.head.label}`,
+                      commit_message: `${pr.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                    });
+                    core.info(`✅ Merged automated PR #${prNumber} with merge fallback (${author})`);
+                    merged = true;
+                  } catch (mergeError) {
+                    core.warning(`Merge fallback skipped PR #${prNumber}: ${mergeError.message}`);
+                  }
+                }
+                if (merged) {
+                  mergedPrNumbers.push(prNumber);
+                  try {
+                    await github.rest.checks.create({
+                      owner,
+                      repo,
+                      name: 'dev-control/automerge-attempt',
+                      head_sha: mergeSha,
+                      status: 'completed',
+                      conclusion: 'success',
+                      output: {
+                        title: 'Automerge merge completed',
+                        summary: `PR #${prNumber} was merged successfully for head SHA ${mergeSha}.`,
+                      },
+                      details_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+                    });
+                  } catch (error) {
+                    core.warning(`Could not record the successful merge marker for PR #${prNumber}: ${error.message}`);
+                  }
                 }
               } else {
                 try {
-                  await github.rest.pulls.merge({
+                  await mergePullRequest({
                     owner,
                     repo,
                     pull_number: prNumber,
-                    sha: pr.data.head.sha,
+                    sha: pr.head.sha,
                     merge_method: 'merge',
-                    commit_title: `Merge pull request #${prNumber} from ${pr.data.head.label}`,
-                    commit_message: `${pr.data.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                    commit_title: `Merge pull request #${prNumber} from ${pr.head.label}`,
+                    commit_message: `${pr.title}\n\nPR: #${prNumber}\nWorkflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
                   });
                   core.info(`✅ Merged human PR #${prNumber} via guarded manual path`);
                 } catch (error) {

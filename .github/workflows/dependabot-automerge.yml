@@ -15,13 +15,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get bot token
-        id: app_token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ secrets['XB_CI'] }}
-          private-key: ${{ secrets['XB_PK'] }}
-
       - name: Decide whether to automerge
         id: decide
         env:
@@ -39,7 +32,7 @@ jobs:
       - name: Add automerge label
         if: steps.decide.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REASON: ${{ steps.decide.outputs.reason }}
         run: |
@@ -49,7 +42,7 @@ jobs:
       - name: Approve PR
         if: steps.decide.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh pr review "$PR_NUMBER" --repo "${{ github.repository }}" --approve \
