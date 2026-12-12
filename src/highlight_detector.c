@@ -97,7 +97,7 @@ static float* preprocess_yolo(
     float* scale_x, float* scale_y,
     int* offset_x, int* offset_y
 ) {
-    size_t tensor_size = 3 * dst_width * dst_height;
+    size_t tensor_size = (size_t)3 * (size_t)dst_width * (size_t)dst_height;
     float* tensor = calloc(tensor_size, sizeof(float));
     if (tensor == NULL) return NULL;
     
@@ -393,7 +393,7 @@ int vidcom_detector_detect(
     }
     
     /* Create input tensor */
-    size_t input_size = 3 * d->input_height * d->input_width;
+    size_t input_size = (size_t)3 * (size_t)d->input_height * (size_t)d->input_width;
     OrtValue* input_value = NULL;
     OrtStatus* status = g_ort->CreateTensorWithDataAsOrtValue(
         d->memory_info,
