@@ -1,3 +1,5 @@
+#include <unistd.h>
+#include <fcntl.h>
 /*
  * feature_db.c - Game signature database implementation
  * 
@@ -435,7 +437,9 @@ const char* vidcom_feature_db_get_error(vidcom_feature_db_t* db) {
  * Save database to file
  */
 static int save_database(vidcom_feature_db_t* db) {
-    FILE* f = fopen(db->path, "wb");
+    int db_fd = open(db->path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+FILE* f = db_fd >= 0 ? fdopen(db_fd, "wb") : NULL;
+if (f == NULL && db_fd >= 0) close(db_fd);
     if (f == NULL) {
         set_error(db, "Failed to open database for writing");
         return -1;
