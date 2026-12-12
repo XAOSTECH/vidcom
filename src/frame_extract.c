@@ -230,7 +230,7 @@ void vidcom_extractor_destroy(vidcom_extractor_t* e) {
     if (e->sws_ctx) sws_freeContext(e->sws_ctx);
     if (e->codec_ctx) avcodec_free_context(&e->codec_ctx);
     if (e->fmt_ctx) avformat_close_input(&e->fmt_ctx);
-    if (e->prev_frame_data) free(e->prev_frame_data);
+    free(e->prev_frame_data);
     
     free(e);
 }
