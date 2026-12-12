@@ -326,7 +326,6 @@ def main():
     events = []           # list of (timestamp, keyword) raw hits
     pending = None
     stable_samples = 0
-    last_timestamp = None
     frame_idx = 0
     ocr_calls = 0
     prev_killcount = None
@@ -370,7 +369,6 @@ def main():
                 else:
                     pending = killcount
                     stable_samples = 1
-                last_timestamp = ts
 
                 if stable_samples >= args.stable_samples:
                     # Banner evidence rejects repeated/compression OCR false positives.
@@ -380,7 +378,6 @@ def main():
                     stable_samples = 0
             elif pending is not None and killcount == pending:
                 stable_samples += 1
-                last_timestamp = ts
                 if stable_samples >= args.stable_samples:
                     if banner_has_elimination(args.video, ts, args.region):
                         events.append((ts, f"KILLCOUNT_{killcount}"))
