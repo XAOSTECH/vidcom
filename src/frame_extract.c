@@ -352,7 +352,7 @@ int vidcom_extractor_next_frame(vidcom_extractor_t* e, vidcom_frame_t* out) {
                               0, e->codec_ctx->height,
                               e->frame_rgb->data, e->frame_rgb->linesize);
                     
-                    int frame_size = e->frame_rgb->width * e->frame_rgb->height * 3;
+                    size_t frame_size = (size_t)e->frame_rgb->width * (size_t)e->frame_rgb->height * 3;
                     double score = compute_scene_score(
                         e->frame_rgb->data[0], e->prev_frame_data, frame_size);
                     
@@ -381,7 +381,7 @@ int vidcom_extractor_next_frame(vidcom_extractor_t* e, vidcom_frame_t* out) {
                 }
                 
                 /* Copy frame data */
-                int frame_size = e->frame_rgb->width * e->frame_rgb->height * 3;
+                size_t frame_size = (size_t)e->frame_rgb->width * (size_t)e->frame_rgb->height * 3;
                 out->data = malloc(frame_size);
                 if (!out->data) {
                     set_error(e, "Failed to allocate frame buffer");
@@ -505,7 +505,7 @@ int vidcom_frame_save(
         sws_freeContext(sws);
     } else {
         memcpy(av_frame->data[0], frame->data, 
-               frame->width * frame->height * 3);
+               (size_t)frame->width * (size_t)frame->height * 3);
     }
     
     AVPacket* pkt = av_packet_alloc();
