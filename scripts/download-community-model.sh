@@ -29,13 +29,7 @@ usage() {
 Usage: download-community-model.sh <command> [options]
 
 Commands:
-  search [query]                    Search Hugging Face model repositories
-  list [author]                     List repositories, optionally by author
-  info <repo_id>                    Show model metadata and gated status
-  files <repo_id> [revision]        List files in a repository
-  download <repo_id> <file>         Download one repository file
-  diagnose [repo_id] [file]         Diagnose authentication and repository access
-  fortnite [--export-onnx]          Download the registered Fortnite community weight
+search [query]                    Search Hugging Face model repositories list [author]                     List repositories, optionally by author info <repo_id>                    Show model metadata and gated status files <repo_id> [revision]        List files in a repository download <repo_id> <file>         Download one repository file diagnose [repo_id] [file]         Diagnose authentication and repository access fortnite [--export-onnx]          Download the registered Fortnite community weight
   --login-browser                   Open the persistent Hugging Face browser profile
 
 Global search options:
