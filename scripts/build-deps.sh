@@ -141,8 +141,7 @@ install_training_stack() {
         run_as_owner python3 -m venv "$VENV_DIR"
     fi
 
-    # PIP_NO_CACHE_DIR avoids resumable partial-wheel residue; resume-retries
-    # allows the large Torch wheel to survive brief network interruptions.
+    # PIP_NO_CACHE_DIR avoids resumable partial-wheel residue; resume-retries allows the large Torch wheel to survive brief network interruptions.
     run_as_owner env PIP_NO_CACHE_DIR=1 PIP_RESUME_RETRIES=100 \
         "$VENV_DIR/bin/pip" install --timeout 60 --retries 100 \
         --resume-retries 100 \
@@ -253,8 +252,7 @@ EOF
 # Usage: find_package(onnxruntime REQUIRED)
 #        target_link_libraries(mytarget onnxruntime::onnxruntime)
 
-set(ONNXRUNTIME_INCLUDE_DIR "/usr/local/include")
-set(ONNXRUNTIME_LIBRARY "/usr/local/lib/libonnxruntime.so")
+set(ONNXRUNTIME_INCLUDE_DIR "/usr/local/include") set(ONNXRUNTIME_LIBRARY "/usr/local/lib/libonnxruntime.so")
 
 if(NOT TARGET onnxruntime::onnxruntime)
     add_library(onnxruntime::onnxruntime SHARED IMPORTED)

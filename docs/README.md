@@ -344,15 +344,12 @@ Only export/download tooling requires Torch and Ultralytics:
 ./scripts/download-community-model.sh fortnite --export-onnx
 ```
 
-If the container reports an `oserror` or partial extraction despite available
-host space, stop active containers and rebuild the dev container rather than
-deleting broad host storage. 
+If the container reports an `oserror` or partial extraction despite available host space, stop active containers and rebuild the dev container rather than deleting broad host storage. 
 
 For fine-grained tokens, scope repository read access. Accept the model agreement using the same account.
 
 This weight detects Fortnite players and heads. It is not an elimination classifier and
-VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter
-evidence and banner evidence before appearing in the review queue.
+VIDCOM does not create cuts from it alone. Elimination candidates require stable killcounter evidence and banner evidence before appearing in the review queue.
 
 ### Local Fortnite event training
 
