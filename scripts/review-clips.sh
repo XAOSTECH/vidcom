@@ -14,8 +14,7 @@ Usage: review-clips.sh <command> [options]
 
 Commands:
   init
-add --source FILE --clip FILE --game NAME --category NAME --confidence N [--model PATH] [--source-start SECONDS] [--source-end SECONDS] [--event NAME] list [pending|confirmed|rejected] confirm <id> [notes]
-  reject <id> [notes]
+add --source FILE --clip FILE --game NAME --category NAME --confidence N [--model PATH] [--source-start SECONDS] [--source-end SECONDS] [--event NAME] list [pending|confirmed|rejected] confirm <id> [notes] reject <id> [notes]
   export [confirmed|pending|rejected|all]
   status
 EOF

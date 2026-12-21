@@ -26,8 +26,7 @@ Commands:
   list-playlist <playlist_id> [limit]
   find-playlist <name> [limit]
   channel-videos <channel_id> [limit]
-category-videos <category_id|category_name> [limit] video-info <video_id> import-local <file_or_directory> [output_directory] download <video_id> [output_directory] --method yt-dlp studio <channel_id> [profile_name] status
-  reset <video_id>
+category-videos <category_id|category_name> [limit] video-info <video_id> import-local <file_or_directory> [output_directory] download <video_id> [output_directory] --method yt-dlp studio <channel_id> [profile_name] status reset <video_id>
 
 Discovery requires YOUTUBE_API_KEY or --api-key-file.
 Third-party downloading requires the explicit --method yt-dlp opt-in.
