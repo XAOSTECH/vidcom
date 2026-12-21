@@ -3,10 +3,1942 @@
     "repository": "vidcom",
     "current_branch": "main",
     "repo_url": "https://github.com/XAOSTECH/vidcom",
-    "generated": "2026-10-15T07:54:41Z",
+    "generated": "2026-12-21T04:51:57Z",
     "max_commits": 500
   },
   "commits": [
+    {
+      "sha": "fbe787585aad5550bd90daaf7cbfe8a0b4dbb4f9",
+      "short": "fbe7875",
+      "parents": "7e7a79960b7f3b7fcf6704428d7328474661b7a9",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-21T04:50:11Z",
+      "timestamp": 1797828611,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "HEAD -> main, origin/main",
+      "position": {
+        "x": 600,
+        "y": 60,
+        "lane": 0,
+        "radius": 6,
+        "depth": 0,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "a6b7491718e7846ded140eeef06e16eea08da24f",
+      "short": "a6b7491",
+      "parents": "bae97afe9e2fba1273256997396b957793c9e4ad",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-21T04:50:11Z",
+      "timestamp": 1797828611,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "origin/humanise/20261221-045011",
+      "position": {
+        "x": 720,
+        "y": 100,
+        "lane": 1,
+        "radius": 6,
+        "depth": 1,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "1263565e5b196c42bd9636a6b3352ded660a23df",
+      "short": "1263565",
+      "parents": "bae97afe9e2fba1273256997396b957793c9e4ad",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-21T04:46:26Z",
+      "timestamp": 1797828386,
+      "subject": "chore(workflows): update source-resolved action dependencies chore(workflows): update source-resolved action dependencies",
+      "refs": "origin/chore/update-actions-20261221-044626",
+      "position": {
+        "x": 480,
+        "y": 180,
+        "lane": -1,
+        "radius": 6,
+        "depth": 2,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "7e7a79960b7f3b7fcf6704428d7328474661b7a9",
+      "short": "7e7a799",
+      "parents": "bae97afe9e2fba1273256997396b957793c9e4ad",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-21T04:46:26Z",
+      "timestamp": 1797828386,
+      "subject": "chore(workflows): update source-resolved action dependencies chore(workflows): update source-resolved action dependencies",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 260,
+        "lane": 0,
+        "radius": 6,
+        "depth": 3,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "0c90b6e1cbb70898d7da3a8b7a6ac6f39bdf32aa",
+      "short": "0c90b6e",
+      "parents": "c1af6d7587ed88ee5931b2e96161e8e8dcf953a9",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-15T22:28:52Z",
+      "timestamp": 1797373732,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "origin/humanise/20261215-222852",
+      "position": {
+        "x": 840,
+        "y": 300,
+        "lane": 2,
+        "radius": 6,
+        "depth": 4,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "bae97afe9e2fba1273256997396b957793c9e4ad",
+      "short": "bae97af",
+      "parents": "c1af6d7587ed88ee5931b2e96161e8e8dcf953a9",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-15T22:28:52Z",
+      "timestamp": 1797373732,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 380,
+        "lane": 0,
+        "radius": 9,
+        "depth": 5,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "c1af6d7587ed88ee5931b2e96161e8e8dcf953a9",
+      "short": "c1af6d7",
+      "parents": "27bc575a7019d3b885abf117726afd1187779180",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-14T13:18:54Z",
+      "timestamp": 1797254334,
+      "subject": "chore: update CHANGELOG for v0.1.1",
+      "refs": "tag: v0.1.1, tag: latest",
+      "position": {
+        "x": 600,
+        "y": 420,
+        "lane": 0,
+        "radius": 9,
+        "depth": 6,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "88a7dececc52feb064c65241bcc170c212858c96",
+      "short": "88a7dec",
+      "parents": "f2035b29a99e71c820168d1c8872b5ab8f6e1bcb",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-14T13:16:14Z",
+      "timestamp": 1797254174,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "origin/humanise/20261214-131614",
+      "position": {
+        "x": 360,
+        "y": 460,
+        "lane": -2,
+        "radius": 6,
+        "depth": 7,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "27bc575a7019d3b885abf117726afd1187779180",
+      "short": "27bc575",
+      "parents": "f2035b29a99e71c820168d1c8872b5ab8f6e1bcb",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-14T13:16:14Z",
+      "timestamp": 1797254174,
+      "subject": "chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 540,
+        "lane": 0,
+        "radius": 6,
+        "depth": 8,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f2035b29a99e71c820168d1c8872b5ab8f6e1bcb",
+      "short": "f2035b2",
+      "parents": "44b42f262f58759b9d8bd96c30f9acb681a14c22",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-12T21:27:53+01:00",
+      "timestamp": 1797107273,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 580,
+        "lane": 0,
+        "radius": 9,
+        "depth": 9,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "413ba78fea0275697caffeaf71868576dd805cfd",
+      "short": "413ba78",
+      "parents": "8d3fde32ca18edc8249be5a724e58e00e2c6ab5e",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:13Z",
+      "timestamp": 1797084193,
+      "subject": "fix(security): remediate py/multiple-definition alert #7",
+      "refs": "origin/fix/security-autofix-20261212-140238",
+      "position": {
+        "x": 960,
+        "y": 620,
+        "lane": 3,
+        "radius": 6,
+        "depth": 10,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "44b42f262f58759b9d8bd96c30f9acb681a14c22",
+      "short": "44b42f2",
+      "parents": "d96d381df2bb36cdebcc944fac29ee43e0374c29",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:13Z",
+      "timestamp": 1797084193,
+      "subject": "fix(security): remediate py/multiple-definition alert #7",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 700,
+        "lane": 0,
+        "radius": 6,
+        "depth": 11,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "8d3fde32ca18edc8249be5a724e58e00e2c6ab5e",
+      "short": "8d3fde3",
+      "parents": "6d7a44352f22df507fe74e4b67c693a1b07c6114",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:11Z",
+      "timestamp": 1797084191,
+      "subject": "fix(security): remediate py/redundant-comparison alert #8",
+      "refs": "",
+      "position": {
+        "x": 240,
+        "y": 740,
+        "lane": -3,
+        "radius": 6,
+        "depth": 12,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "d96d381df2bb36cdebcc944fac29ee43e0374c29",
+      "short": "d96d381",
+      "parents": "0dcddf4cb28b9daa62bac2812a9bf0f6c54da998",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:11Z",
+      "timestamp": 1797084191,
+      "subject": "fix(security): remediate py/redundant-comparison alert #8",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 820,
+        "lane": 0,
+        "radius": 6,
+        "depth": 13,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "6d7a44352f22df507fe74e4b67c693a1b07c6114",
+      "short": "6d7a443",
+      "parents": "1a748e4cbe1169eef7235bc1add07ca1880ab2ef",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:09Z",
+      "timestamp": 1797084189,
+      "subject": "fix(security): remediate py/unused-import alert #9",
+      "refs": "",
+      "position": {
+        "x": 1080,
+        "y": 860,
+        "lane": 4,
+        "radius": 6,
+        "depth": 14,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "0dcddf4cb28b9daa62bac2812a9bf0f6c54da998",
+      "short": "0dcddf4",
+      "parents": "74c297fd98b70d3b3d54393e4daff6cbf8086550",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:09Z",
+      "timestamp": 1797084189,
+      "subject": "fix(security): remediate py/unused-import alert #9",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 940,
+        "lane": 0,
+        "radius": 6,
+        "depth": 15,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "1a748e4cbe1169eef7235bc1add07ca1880ab2ef",
+      "short": "1a748e4",
+      "parents": "abfdc9724a3d91c3950f9ffdee03563425b0e6cd",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:07Z",
+      "timestamp": 1797084187,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #10",
+      "refs": "",
+      "position": {
+        "x": 120,
+        "y": 980,
+        "lane": -4,
+        "radius": 6,
+        "depth": 16,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "74c297fd98b70d3b3d54393e4daff6cbf8086550",
+      "short": "74c297f",
+      "parents": "1b1c21d01ddf884f117ba3ef57877033ba3aa97c",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:07Z",
+      "timestamp": 1797084187,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #10",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1060,
+        "lane": 0,
+        "radius": 6,
+        "depth": 17,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "abfdc9724a3d91c3950f9ffdee03563425b0e6cd",
+      "short": "abfdc97",
+      "parents": "09c8aa0505d46c6029cf11101d9f6ba7cbff4c14",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:02Z",
+      "timestamp": 1797084182,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #14",
+      "refs": "",
+      "position": {
+        "x": 1200,
+        "y": 1100,
+        "lane": 5,
+        "radius": 6,
+        "depth": 18,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "1b1c21d01ddf884f117ba3ef57877033ba3aa97c",
+      "short": "1b1c21d",
+      "parents": "e8564fad30da651506630e70fb5e7e88749507bd",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:02Z",
+      "timestamp": 1797084182,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #14",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1180,
+        "lane": 0,
+        "radius": 6,
+        "depth": 19,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "09c8aa0505d46c6029cf11101d9f6ba7cbff4c14",
+      "short": "09c8aa0",
+      "parents": "07e3a04185b34ac3517a30b9f8fd967e7472185e",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:01Z",
+      "timestamp": 1797084181,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #15",
+      "refs": "",
+      "position": {
+        "x": 0,
+        "y": 1220,
+        "lane": -5,
+        "radius": 6,
+        "depth": 20,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "e8564fad30da651506630e70fb5e7e88749507bd",
+      "short": "e8564fa",
+      "parents": "58124a3bc454e39238237a5cdd827445bbe02939",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:03:01Z",
+      "timestamp": 1797084181,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #15",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1300,
+        "lane": 0,
+        "radius": 6,
+        "depth": 21,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "07e3a04185b34ac3517a30b9f8fd967e7472185e",
+      "short": "07e3a04",
+      "parents": "7c2e4ef74de749438a59c617c5699d10b4ddd22a",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:54Z",
+      "timestamp": 1797084174,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #20",
+      "refs": "",
+      "position": {
+        "x": 1320,
+        "y": 1340,
+        "lane": 6,
+        "radius": 6,
+        "depth": 22,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "58124a3bc454e39238237a5cdd827445bbe02939",
+      "short": "58124a3",
+      "parents": "6d3eaf2a5544817839f9ee29049a46503822f332",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:54Z",
+      "timestamp": 1797084174,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #20",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1420,
+        "lane": 0,
+        "radius": 6,
+        "depth": 23,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "7c2e4ef74de749438a59c617c5699d10b4ddd22a",
+      "short": "7c2e4ef",
+      "parents": "1b999f348f7cec0cc6b272ef0060c24b1ede3907",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:53Z",
+      "timestamp": 1797084173,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #21",
+      "refs": "",
+      "position": {
+        "x": -120,
+        "y": 1460,
+        "lane": -6,
+        "radius": 6,
+        "depth": 24,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "6d3eaf2a5544817839f9ee29049a46503822f332",
+      "short": "6d3eaf2",
+      "parents": "159ec4ea017ac0949c99a5e412f13f1772a67db1",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:53Z",
+      "timestamp": 1797084173,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #21",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1540,
+        "lane": 0,
+        "radius": 6,
+        "depth": 25,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "1b999f348f7cec0cc6b272ef0060c24b1ede3907",
+      "short": "1b999f3",
+      "parents": "97431caa8556e3af0b31aac37dacc895ee517493",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:51Z",
+      "timestamp": 1797084171,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #22",
+      "refs": "",
+      "position": {
+        "x": 1440,
+        "y": 1580,
+        "lane": 7,
+        "radius": 6,
+        "depth": 26,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "159ec4ea017ac0949c99a5e412f13f1772a67db1",
+      "short": "159ec4e",
+      "parents": "75ad2a1b8366592f4e5bfa44f2ad84f517179643",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:51Z",
+      "timestamp": 1797084171,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #22",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1660,
+        "lane": 0,
+        "radius": 6,
+        "depth": 27,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "97431caa8556e3af0b31aac37dacc895ee517493",
+      "short": "97431ca",
+      "parents": "c63b3f204f2cf46957b3c20769d0b54376be08f0",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:49Z",
+      "timestamp": 1797084169,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #23",
+      "refs": "",
+      "position": {
+        "x": -240,
+        "y": 1700,
+        "lane": -7,
+        "radius": 6,
+        "depth": 28,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "75ad2a1b8366592f4e5bfa44f2ad84f517179643",
+      "short": "75ad2a1",
+      "parents": "f94f338c3a479ba5efce4029e4b136f0b0da6371",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:49Z",
+      "timestamp": 1797084169,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #23",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1780,
+        "lane": 0,
+        "radius": 6,
+        "depth": 29,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "c63b3f204f2cf46957b3c20769d0b54376be08f0",
+      "short": "c63b3f2",
+      "parents": "d0d55801e75727dd5996c04b301c636152522391",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:48Z",
+      "timestamp": 1797084168,
+      "subject": "fix(security): remediate cpp/guarded-free alert #24",
+      "refs": "",
+      "position": {
+        "x": 1560,
+        "y": 1820,
+        "lane": 8,
+        "radius": 6,
+        "depth": 30,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f94f338c3a479ba5efce4029e4b136f0b0da6371",
+      "short": "f94f338",
+      "parents": "8243e83f415aed06a7ba77f970adb63e15cfe6ee",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:48Z",
+      "timestamp": 1797084168,
+      "subject": "fix(security): remediate cpp/guarded-free alert #24",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 1900,
+        "lane": 0,
+        "radius": 6,
+        "depth": 31,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "d0d55801e75727dd5996c04b301c636152522391",
+      "short": "d0d5580",
+      "parents": "cccdad9bb320326c3411c2089a44bae734f2b69a",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:45Z",
+      "timestamp": 1797084165,
+      "subject": "fix(security): remediate cpp/guarded-free alert #26",
+      "refs": "",
+      "position": {
+        "x": -360,
+        "y": 1940,
+        "lane": -8,
+        "radius": 6,
+        "depth": 32,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "8243e83f415aed06a7ba77f970adb63e15cfe6ee",
+      "short": "8243e83",
+      "parents": "639eeac6582ea1a923fd9e13edfa6863c98b89a6",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T14:02:45Z",
+      "timestamp": 1797084165,
+      "subject": "fix(security): remediate cpp/guarded-free alert #26",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 2020,
+        "lane": 0,
+        "radius": 6,
+        "depth": 33,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "cccdad9bb320326c3411c2089a44bae734f2b69a",
+      "short": "cccdad9",
+      "parents": "97e928ee9e41b381818cf3705fee9ccda5d85642",
+      "author": "xaostech-security[bot]",
+      "email": "257152626+xaostech-security[bot]@users.noreply.github.com",
+      "date": "2026-12-12T14:02:41Z",
+      "timestamp": 1797084161,
+      "subject": "fix(security): resolve CodeQL alert #27",
+      "refs": "",
+      "position": {
+        "x": 1680,
+        "y": 2060,
+        "lane": 9,
+        "radius": 6,
+        "depth": 34,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "639eeac6582ea1a923fd9e13edfa6863c98b89a6",
+      "short": "639eeac",
+      "parents": "97e928ee9e41b381818cf3705fee9ccda5d85642",
+      "author": "xaostech-security[bot]",
+      "email": "257152626+xaostech-security[bot]@users.noreply.github.com",
+      "date": "2026-12-12T14:02:41Z",
+      "timestamp": 1797084161,
+      "subject": "fix(security): resolve CodeQL alert #27",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 2140,
+        "lane": 0,
+        "radius": 6,
+        "depth": 35,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "e4a74107b411a7c1080945d794d8ad59d25f86eb",
+      "short": "e4a7410",
+      "parents": "1254823c2028a77705ea8a0ea028ad8d4651164f",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:45Z",
+      "timestamp": 1797069945,
+      "subject": "fix(security): remediate py/multiple-definition alert #7",
+      "refs": "origin/fix/security-autofix-20261212-100329",
+      "position": {
+        "x": -480,
+        "y": 2180,
+        "lane": -9,
+        "radius": 6,
+        "depth": 36,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "1254823c2028a77705ea8a0ea028ad8d4651164f",
+      "short": "1254823",
+      "parents": "036444348974ebfd5ba080223e141dc174d89d92",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:43Z",
+      "timestamp": 1797069943,
+      "subject": "fix(security): remediate py/redundant-comparison alert #8",
+      "refs": "",
+      "position": {
+        "x": 1800,
+        "y": 2260,
+        "lane": 10,
+        "radius": 6,
+        "depth": 37,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "036444348974ebfd5ba080223e141dc174d89d92",
+      "short": "0364443",
+      "parents": "467e9f5fae51f97c47939d59fbd6068c3708aadf",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:41Z",
+      "timestamp": 1797069941,
+      "subject": "fix(security): remediate py/unused-import alert #9",
+      "refs": "",
+      "position": {
+        "x": -600,
+        "y": 2340,
+        "lane": -10,
+        "radius": 6,
+        "depth": 38,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "467e9f5fae51f97c47939d59fbd6068c3708aadf",
+      "short": "467e9f5",
+      "parents": "22b667c0e796503f73cb65248fe6839aceff4cfb",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:40Z",
+      "timestamp": 1797069940,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #10",
+      "refs": "",
+      "position": {
+        "x": 1920,
+        "y": 2420,
+        "lane": 11,
+        "radius": 6,
+        "depth": 39,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "22b667c0e796503f73cb65248fe6839aceff4cfb",
+      "short": "22b667c",
+      "parents": "8c53576a4255f0f81421980d6aaa8c39ffbc16be",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:05Z",
+      "timestamp": 1797069905,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #14",
+      "refs": "",
+      "position": {
+        "x": -720,
+        "y": 2500,
+        "lane": -11,
+        "radius": 6,
+        "depth": 40,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "8c53576a4255f0f81421980d6aaa8c39ffbc16be",
+      "short": "8c53576",
+      "parents": "3922601df4cc192fa62fce4b7c94b977c4c3c860",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:05:03Z",
+      "timestamp": 1797069903,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #15",
+      "refs": "",
+      "position": {
+        "x": 2040,
+        "y": 2580,
+        "lane": 12,
+        "radius": 6,
+        "depth": 41,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "3922601df4cc192fa62fce4b7c94b977c4c3c860",
+      "short": "3922601",
+      "parents": "0599c9f8815702357c9b7a1ef7185a5d012e2208",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:55Z",
+      "timestamp": 1797069835,
+      "subject": "fix(security): remediate cpp/integer-multiplication-cast-to-long alert #20",
+      "refs": "",
+      "position": {
+        "x": -840,
+        "y": 2660,
+        "lane": -12,
+        "radius": 6,
+        "depth": 42,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "0599c9f8815702357c9b7a1ef7185a5d012e2208",
+      "short": "0599c9f",
+      "parents": "6a28c80f9f166e9b6807e618ad76005b6061bff3",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:54Z",
+      "timestamp": 1797069834,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #21",
+      "refs": "",
+      "position": {
+        "x": 2160,
+        "y": 2740,
+        "lane": 13,
+        "radius": 6,
+        "depth": 43,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "6a28c80f9f166e9b6807e618ad76005b6061bff3",
+      "short": "6a28c80",
+      "parents": "7cced4ad2ab104c5c05fc1d6d43ab5d0d9fdf631",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:52Z",
+      "timestamp": 1797069832,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #22",
+      "refs": "",
+      "position": {
+        "x": -960,
+        "y": 2820,
+        "lane": -13,
+        "radius": 6,
+        "depth": 44,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "7cced4ad2ab104c5c05fc1d6d43ab5d0d9fdf631",
+      "short": "7cced4a",
+      "parents": "fbfb29037255e32fcdc9f7c2f337319fb0ee5dbc",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:51Z",
+      "timestamp": 1797069831,
+      "subject": "fix(security): remediate cpp/world-writable-file-creation alert #23",
+      "refs": "",
+      "position": {
+        "x": 2280,
+        "y": 2900,
+        "lane": 14,
+        "radius": 6,
+        "depth": 45,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "fbfb29037255e32fcdc9f7c2f337319fb0ee5dbc",
+      "short": "fbfb290",
+      "parents": "87bdffd51825e14ca4e8cf8693714a5621539530",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:49Z",
+      "timestamp": 1797069829,
+      "subject": "fix(security): remediate cpp/guarded-free alert #24",
+      "refs": "",
+      "position": {
+        "x": -1080,
+        "y": 2980,
+        "lane": -14,
+        "radius": 6,
+        "depth": 46,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "87bdffd51825e14ca4e8cf8693714a5621539530",
+      "short": "87bdffd",
+      "parents": "abd4b3490d208b0828b403d0cc2d328e056ca73d",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-12T10:03:36Z",
+      "timestamp": 1797069816,
+      "subject": "fix(security): remediate cpp/guarded-free alert #26",
+      "refs": "",
+      "position": {
+        "x": 2400,
+        "y": 3060,
+        "lane": 15,
+        "radius": 6,
+        "depth": 47,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "abd4b3490d208b0828b403d0cc2d328e056ca73d",
+      "short": "abd4b34",
+      "parents": "baf73a358624ea82c3707c03524d0d50c9d373a6",
+      "author": "xaostech-security[bot]",
+      "email": "257152626+xaostech-security[bot]@users.noreply.github.com",
+      "date": "2026-12-12T10:03:32Z",
+      "timestamp": 1797069812,
+      "subject": "fix(security): resolve CodeQL alert #27",
+      "refs": "",
+      "position": {
+        "x": -1200,
+        "y": 3140,
+        "lane": -15,
+        "radius": 6,
+        "depth": 48,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "baf73a358624ea82c3707c03524d0d50c9d373a6",
+      "short": "baf73a3",
+      "parents": "48bf32acde91a7f6d68e2b700218ea42501412bd",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-10T20:34:31+01:00",
+      "timestamp": 1796931271,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 2520,
+        "y": 3220,
+        "lane": 16,
+        "radius": 6,
+        "depth": 49,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "97e928ee9e41b381818cf3705fee9ccda5d85642",
+      "short": "97e928e",
+      "parents": "48bf32acde91a7f6d68e2b700218ea42501412bd",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-10T20:34:31+01:00",
+      "timestamp": 1796931271,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3300,
+        "lane": 0,
+        "radius": 9,
+        "depth": 50,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "2b71a834f6bf207e3a199db0a6b41774f522428a",
+      "short": "2b71a83",
+      "parents": "48bf32acde91a7f6d68e2b700218ea42501412bd",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-10T20:34:31+01:00",
+      "timestamp": 1796931271,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "origin/fix/copilot-autofix-8, origin/fix/copilot-autofix-7, origin/fix/copilot-autofix-6, origin/fix/copilot-autofix-23, origin/fix/copilot-autofix-22, origin/fix/copilot-autofix-21, origin/fix/copilot-autofix-20, origin/fix/copilot-autofix-19, origin/fix/copilot-autofix-18, origin/fix/copilot-autofix-17, origin/fix/copilot-autofix-16, origin/fix/copilot-autofix-15, origin/fix/copilot-autofix-14, origin/fix/copilot-autofix-13, origin/fix/copilot-autofix-12, origin/fix/copilot-autofix-11, origin/fix/copilot-autofix-10",
+      "position": {
+        "x": -1320,
+        "y": 3340,
+        "lane": -16,
+        "radius": 6,
+        "depth": 51,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "fe3cc2b9d0e62e8ed8b30ac99dcccd02a6156816",
+      "short": "fe3cc2b",
+      "parents": "470fbaa491bb9088b1edb8744cd479db833acfcf",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-10T13:54:22Z",
+      "timestamp": 1796910862,
+      "subject": "fix(security): apply ShellCheck, shfmt and CodeQL remediation",
+      "refs": "origin/fix/auto-remediate-20261210-135422",
+      "position": {
+        "x": 2640,
+        "y": 3420,
+        "lane": 17,
+        "radius": 6,
+        "depth": 52,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "48bf32acde91a7f6d68e2b700218ea42501412bd",
+      "short": "48bf32a",
+      "parents": "470fbaa491bb9088b1edb8744cd479db833acfcf",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-10T13:54:22Z",
+      "timestamp": 1796910862,
+      "subject": "fix(security): apply ShellCheck, shfmt and CodeQL remediation",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3500,
+        "lane": 0,
+        "radius": 9,
+        "depth": 53,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "470fbaa491bb9088b1edb8744cd479db833acfcf",
+      "short": "470fbaa",
+      "parents": "8af93e9f8ab5c1c5bfd34d9c6a779fe80e77d3b4",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-10T11:57:57+01:00",
+      "timestamp": 1796900277,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3540,
+        "lane": 0,
+        "radius": 9,
+        "depth": 54,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "c2d2e80eed31e046f072d65ba040c0c4bab172e5",
+      "short": "c2d2e80",
+      "parents": "a40f9a748e4fc6c2cb89c0fba9b49bb84d2e760a",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-09T00:08:55Z",
+      "timestamp": 1796774935,
+      "subject": "chore(workflows): update source-resolved action dependencies",
+      "refs": "origin/chore/update-actions-20261209-000855",
+      "position": {
+        "x": -1440,
+        "y": 3580,
+        "lane": -17,
+        "radius": 6,
+        "depth": 55,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "7e0ec1d344be43e183f2e231ddaac80c0c8675cc",
+      "short": "7e0ec1d",
+      "parents": "9d6a726785d9638c941971878a03324807f544be",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-08T23:35:22Z",
+      "timestamp": 1796772922,
+      "subject": "chore(workflows): update source-resolved action dependencies",
+      "refs": "origin/chore/update-actions-20261208-233522",
+      "position": {
+        "x": 2760,
+        "y": 3660,
+        "lane": 18,
+        "radius": 6,
+        "depth": 56,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "8af93e9f8ab5c1c5bfd34d9c6a779fe80e77d3b4",
+      "short": "8af93e9",
+      "parents": "a40f9a748e4fc6c2cb89c0fba9b49bb84d2e760a",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-12-08T23:35:22Z",
+      "timestamp": 1796772922,
+      "subject": "chore(workflows): update source-resolved action dependencies",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3740,
+        "lane": 0,
+        "radius": 6,
+        "depth": 57,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "9d6a726785d9638c941971878a03324807f544be",
+      "short": "9d6a726",
+      "parents": "3da6a8d5437bbf6a9a3539ebae98f5115c1dd8b7",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T19:17:21+01:00",
+      "timestamp": 1796753841,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": -1560,
+        "y": 3780,
+        "lane": -18,
+        "radius": 6,
+        "depth": 58,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "a40f9a748e4fc6c2cb89c0fba9b49bb84d2e760a",
+      "short": "a40f9a7",
+      "parents": "3da6a8d5437bbf6a9a3539ebae98f5115c1dd8b7",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T19:17:21+01:00",
+      "timestamp": 1796753841,
+      "subject": "chore(dc-init): load workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3860,
+        "lane": 0,
+        "radius": 9,
+        "depth": 59,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "3da6a8d5437bbf6a9a3539ebae98f5115c1dd8b7",
+      "short": "3da6a8d",
+      "parents": "d257c54a6ed9268e5bf639cfaccdff60ffc83de4",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T17:44:00Z",
+      "timestamp": 1796751840,
+      "subject": "feat(fortnite-training): add local review and YOLO workflow",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3900,
+        "lane": 0,
+        "radius": 9,
+        "depth": 60,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "d257c54a6ed9268e5bf639cfaccdff60ffc83de4",
+      "short": "d257c54",
+      "parents": "e83987fe697e686f9c71b9b39e03357320b03283",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T12:12:55Z",
+      "timestamp": 1796731975,
+      "subject": "feat(deps): add resumable training export stack",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3940,
+        "lane": 0,
+        "radius": 6,
+        "depth": 61,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "e83987fe697e686f9c71b9b39e03357320b03283",
+      "short": "e83987f",
+      "parents": "82ac411389a2b07f9f0343cc7191c583c8ee7883",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T11:44:47Z",
+      "timestamp": 1796730287,
+      "subject": "feat(huggingface): add general model discovery and downloads",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 3980,
+        "lane": 0,
+        "radius": 6,
+        "depth": 62,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "82ac411389a2b07f9f0343cc7191c583c8ee7883",
+      "short": "82ac411",
+      "parents": "e4e0307d095e2b560705aa691db6dd6918fd7228",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T11:34:49Z",
+      "timestamp": 1796729689,
+      "subject": "feat(hf-gated): add headless CLI consent automation",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4020,
+        "lane": 0,
+        "radius": 6,
+        "depth": 63,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "e4e0307d095e2b560705aa691db6dd6918fd7228",
+      "short": "e4e0307",
+      "parents": "05a00d950dcbf4ddee4e3bd11671d086d409940c",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:49:21Z",
+      "timestamp": 1796726961,
+      "subject": "chore(gitignore): expand browser-data cases",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4060,
+        "lane": 0,
+        "radius": 6,
+        "depth": 64,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "05a00d950dcbf4ddee4e3bd11671d086d409940c",
+      "short": "05a00d9",
+      "parents": "fce6055316f54f58ba129ef82496371b9c2aed60",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:43:39Z",
+      "timestamp": 1796726619,
+      "subject": "feat(download-community-model): automate gated access request flow",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4100,
+        "lane": 0,
+        "radius": 6,
+        "depth": 65,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "fce6055316f54f58ba129ef82496371b9c2aed60",
+      "short": "fce6055",
+      "parents": "f18483ded33d53a7a992e6f71d9341caf13e099f",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:37:14Z",
+      "timestamp": 1796726234,
+      "subject": "fix(download-community-model): load dotenv EOF and diagnose gated access",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4140,
+        "lane": 0,
+        "radius": 6,
+        "depth": 66,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f18483ded33d53a7a992e6f71d9341caf13e099f",
+      "short": "f18483d",
+      "parents": "63439814023eaa9b61b5ca5dfad4fcd15e2a31a8",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:30:08Z",
+      "timestamp": 1796725808,
+      "subject": "fix(download-community-model): plug in dotenv file and HF_REPO_ACCESS_TOKEN",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4180,
+        "lane": 0,
+        "radius": 6,
+        "depth": 67,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "63439814023eaa9b61b5ca5dfad4fcd15e2a31a8",
+      "short": "6343981",
+      "parents": "3c0644988f5656d5e1a4e6587924f1dd97489f1d",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:26:16Z",
+      "timestamp": 1796725576,
+      "subject": "chore(gitignore): expand redundant (user-oriented) dotenv case",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4220,
+        "lane": 0,
+        "radius": 6,
+        "depth": 68,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "3c0644988f5656d5e1a4e6587924f1dd97489f1d",
+      "short": "3c06449",
+      "parents": "2d1723a9086b102708cbfeca86bd96ed3fb8188d",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:06:43Z",
+      "timestamp": 1796724403,
+      "subject": "feat(fortnite): add gated community weight installer",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4260,
+        "lane": 0,
+        "radius": 6,
+        "depth": 69,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "2d1723a9086b102708cbfeca86bd96ed3fb8188d",
+      "short": "2d1723a",
+      "parents": "b5484710898ee40ad3c400eaf2eea5269fe4fbe7",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T10:06:36Z",
+      "timestamp": 1796724396,
+      "subject": "fix(fortnite): require stable banner-elimination evidence",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4300,
+        "lane": 0,
+        "radius": 6,
+        "depth": 70,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "b5484710898ee40ad3c400eaf2eea5269fe4fbe7",
+      "short": "b548471",
+      "parents": "c7826b4764930355a21b05988615762f38ec0b22",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T09:51:39Z",
+      "timestamp": 1796723499,
+      "subject": "fix(deps): verify TensorRT NVENC and YOLO weight",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4340,
+        "lane": 0,
+        "radius": 6,
+        "depth": 71,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "c7826b4764930355a21b05988615762f38ec0b22",
+      "short": "c7826b4",
+      "parents": "c537ebbe1922de5d7808ca087ad78ec3eec77ca1",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T09:51:30Z",
+      "timestamp": 1796723490,
+      "subject": "perf(fortnite): reduce OCR scan and fix killcounter crop",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4380,
+        "lane": 0,
+        "radius": 6,
+        "depth": 72,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "c537ebbe1922de5d7808ca087ad78ec3eec77ca1",
+      "short": "c537ebb",
+      "parents": "68e0ea4767bdfdfe399adc488e9d5bef39055ba8",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T09:14:35Z",
+      "timestamp": 1796721275,
+      "subject": "fix(fortnite): initialise OCR arguments before use",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4420,
+        "lane": 0,
+        "radius": 6,
+        "depth": 73,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "68e0ea4767bdfdfe399adc488e9d5bef39055ba8",
+      "short": "68e0ea4",
+      "parents": "f19f0782b59a327d2f2b99b1b7bd6546fa7e9ba1",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:48:33Z",
+      "timestamp": 1796719713,
+      "subject": "test(pipeline): add live VOD coverage",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4460,
+        "lane": 0,
+        "radius": 6,
+        "depth": 74,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f19f0782b59a327d2f2b99b1b7bd6546fa7e9ba1",
+      "short": "f19f078",
+      "parents": "87fde9bc7ffc948256b66065a49a0773bbdb8798",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:48:27Z",
+      "timestamp": 1796719707,
+      "subject": "fix(encoder): repair FFprobe and duration handling",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4500,
+        "lane": 0,
+        "radius": 6,
+        "depth": 75,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "87fde9bc7ffc948256b66065a49a0773bbdb8798",
+      "short": "87fde9b",
+      "parents": "f43aa8443fd11f741224f6c2656a443a6b0967bb",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:48:21Z",
+      "timestamp": 1796719701,
+      "subject": "fix(deps): repair sudo CUDA and project paths",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4540,
+        "lane": 0,
+        "radius": 6,
+        "depth": 76,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f43aa8443fd11f741224f6c2656a443a6b0967bb",
+      "short": "f43aa84",
+      "parents": "144d719b833ba338d0837f3d1c1fc12c1217d80e",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:28:00Z",
+      "timestamp": 1796718480,
+      "subject": "fix(build-deps): ensure sudo compatability with cuda in path",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4580,
+        "lane": 0,
+        "radius": 6,
+        "depth": 77,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "144d719b833ba338d0837f3d1c1fc12c1217d80e",
+      "short": "144d719",
+      "parents": "77e533795e6a774663c64645135cbafec6a06d08",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:08:27Z",
+      "timestamp": 1796717307,
+      "subject": "fix(tests): make test scripts executable",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4620,
+        "lane": 0,
+        "radius": 6,
+        "depth": 78,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "77e533795e6a774663c64645135cbafec6a06d08",
+      "short": "77e5337",
+      "parents": "3db75da32859bcf406c5e4f2798464403e0b13ea",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:08:00Z",
+      "timestamp": 1796717280,
+      "subject": "feat(schedule): add mock API and repeatable batch safeguards",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4660,
+        "lane": 0,
+        "radius": 6,
+        "depth": 79,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "3db75da32859bcf406c5e4f2798464403e0b13ea",
+      "short": "3db75da",
+      "parents": "bfafc8c579f2d28a91c33781dfc4b4be87627b04",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:05:52Z",
+      "timestamp": 1796717152,
+      "subject": "feat(review): add confirmation and model feedback flow",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4700,
+        "lane": 0,
+        "radius": 6,
+        "depth": 80,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "bfafc8c579f2d28a91c33781dfc4b4be87627b04",
+      "short": "bfafc8c",
+      "parents": "d112757991c76652c841fa8507a0072239afbdc2",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:00:35Z",
+      "timestamp": 1796716835,
+      "subject": "feat(encoder): add vertical horizontal and dual formats",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4740,
+        "lane": 0,
+        "radius": 6,
+        "depth": 81,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "d112757991c76652c841fa8507a0072239afbdc2",
+      "short": "d112757",
+      "parents": "137ee8a2cb2162d76b4e0c3160897045480e3ca0",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-12-08T08:00:25Z",
+      "timestamp": 1796716825,
+      "subject": "feat(youtube): add named API and OAuth profiles",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4780,
+        "lane": 0,
+        "radius": 6,
+        "depth": 82,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "137ee8a2cb2162d76b4e0c3160897045480e3ca0",
+      "short": "137ee8a",
+      "parents": "6ba4235f475ae420ef78cd6d53877fc92e5823a2",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-11-10T02:58:16+01:00",
+      "timestamp": 1794275896,
+      "subject": "chore(dc-init): update workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4820,
+        "lane": 0,
+        "radius": 6,
+        "depth": 83,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "6ba4235f475ae420ef78cd6d53877fc92e5823a2",
+      "short": "6ba4235",
+      "parents": "0f2afc93e77cb6a066c4e480422a37a2951c01c5 52f0aadd9cbec86133b59f59adb752653771c283",
+      "author": "χαος",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-11-10T02:34:52+01:00",
+      "timestamp": 1794274492,
+      "subject": "Merge pull request #6 from XAOSTECH/fix/auto-remediate-20261110-013230",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 4860,
+        "lane": 0,
+        "radius": 10,
+        "depth": 84,
+        "is_trunk": true,
+        "is_merge": true,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "b3d55b204d6997c8436b52fd99f6a28824f39fc5",
+      "short": "b3d55b2",
+      "parents": "0f2afc93e77cb6a066c4e480422a37a2951c01c5",
+      "author": "copilot-swe-agent[bot]",
+      "email": "198982749+Copilot@users.noreply.github.com",
+      "date": "2026-11-10T01:33:38Z",
+      "timestamp": 1794274418,
+      "subject": "Initial plan",
+      "refs": "origin/copilot/fix-merge-validated-prs-job",
+      "position": {
+        "x": 2880,
+        "y": 4900,
+        "lane": 19,
+        "radius": 6,
+        "depth": 85,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "52f0aadd9cbec86133b59f59adb752653771c283",
+      "short": "52f0aad",
+      "parents": "0f2afc93e77cb6a066c4e480422a37a2951c01c5",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-11-10T01:32:30Z",
+      "timestamp": 1794274350,
+      "subject": "fix(security): apply automated ShellCheck and CodeQL remediation",
+      "refs": "",
+      "position": {
+        "x": -1680,
+        "y": 4980,
+        "lane": -19,
+        "radius": 6,
+        "depth": 86,
+        "is_trunk": false,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "0f2afc93e77cb6a066c4e480422a37a2951c01c5",
+      "short": "0f2afc9",
+      "parents": "187a4dbf9ec2e66dc40aa8832b8caea98c360a0c",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-11-10T01:41:12+01:00",
+      "timestamp": 1794271272,
+      "subject": "chore(dc-init): update workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 5060,
+        "lane": 0,
+        "radius": 9,
+        "depth": 87,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": true
+      }
+    },
+    {
+      "sha": "187a4dbf9ec2e66dc40aa8832b8caea98c360a0c",
+      "short": "187a4db",
+      "parents": "f72395fea51da5df2e31487a8da6f556080c867f",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-11-10T00:14:25Z",
+      "timestamp": 1794269665,
+      "subject": "chore: update CHANGELOG for v0.1.0",
+      "refs": "tag: v0.1.0",
+      "position": {
+        "x": 600,
+        "y": 5100,
+        "lane": 0,
+        "radius": 6,
+        "depth": 88,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "f72395fea51da5df2e31487a8da6f556080c867f",
+      "short": "f72395f",
+      "parents": "a7a21d048323e64447511c32cae185b44e3eddea",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-11-10T01:06:25+01:00",
+      "timestamp": 1794269185,
+      "subject": "chore(dc-init): update workflows,actions,docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 5140,
+        "lane": 0,
+        "radius": 6,
+        "depth": 89,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "a7a21d048323e64447511c32cae185b44e3eddea",
+      "short": "a7a21d0",
+      "parents": "654741108a1d9dd1710d861acbdb702a5577c842",
+      "author": "xaoscience",
+      "email": "69734795+xaoscience@users.noreply.github.com",
+      "date": "2026-11-09T23:24:19Z",
+      "timestamp": 1794266659,
+      "subject": "chore(README+dc-init): move to docs/ + update workflows, actions, docs",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 5180,
+        "lane": 0,
+        "radius": 6,
+        "depth": 90,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
+    {
+      "sha": "654741108a1d9dd1710d861acbdb702a5577c842",
+      "short": "6547411",
+      "parents": "f0cc6bc204242e1d0f50c8796e347d5b730f3700",
+      "author": "xaos-bot",
+      "email": "262248812+xaos-bot@users.noreply.github.com",
+      "date": "2026-10-19T03:55:54Z",
+      "timestamp": 1792382154,
+      "subject": "chore: update git tree visualisation",
+      "refs": "",
+      "position": {
+        "x": 600,
+        "y": 5220,
+        "lane": 0,
+        "radius": 6,
+        "depth": 91,
+        "is_trunk": true,
+        "is_merge": false,
+        "is_fork": false
+      }
+    },
     {
       "sha": "f0cc6bc204242e1d0f50c8796e347d5b730f3700",
       "short": "f0cc6bc",
@@ -16,13 +1948,13 @@
       "date": "2026-10-15T07:54:41Z",
       "timestamp": 1792050881,
       "subject": "Merge pull request #4 from XAOSTECH:humanise/20261015-075405",
-      "refs": "HEAD -> main, origin/main",
+      "refs": "",
       "position": {
         "x": 600,
-        "y": 60,
+        "y": 5260,
         "lane": 0,
         "radius": 10,
-        "depth": 0,
+        "depth": 92,
         "is_trunk": true,
         "is_merge": true,
         "is_fork": false
@@ -37,34 +1969,13 @@
       "date": "2026-10-15T07:54:05Z",
       "timestamp": 1792050845,
       "subject": "chore: humanise hard-wrapped comments and prose",
-      "refs": "origin/humanise/20261015-075405",
+      "refs": "",
       "position": {
-        "x": 720,
-        "y": 100,
-        "lane": 1,
+        "x": 3000,
+        "y": 5300,
+        "lane": 20,
         "radius": 6,
-        "depth": 1,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "63a7829a941a74f54e98ca6f3824d2fff7129ea2",
-      "short": "63a7829",
-      "parents": "107c80c869fa85b1835add624d5b69d429a38caa",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-10-14T00:03:12+02:00",
-      "timestamp": 1791928992,
-      "subject": "chore(dc-init): update workflows,actions",
-      "refs": "tag: backup/main-pre-drop-20261013T234746Z",
-      "position": {
-        "x": 480,
-        "y": 180,
-        "lane": -1,
-        "radius": 6,
-        "depth": 2,
+        "depth": 93,
         "is_trunk": false,
         "is_merge": false,
         "is_fork": false
@@ -82,76 +1993,13 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 260,
+        "y": 5380,
         "lane": 0,
         "radius": 9,
-        "depth": 3,
+        "depth": 94,
         "is_trunk": true,
         "is_merge": false,
         "is_fork": true
-      }
-    },
-    {
-      "sha": "99ee4c85e41df40956d1de1c7a8cd0cb677ff1a0",
-      "short": "99ee4c8",
-      "parents": "ff898098561b1c2894640ec131726308d9a44494",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-10-14T00:03:12+02:00",
-      "timestamp": 1791928992,
-      "subject": "chore(dc-init): update workflows,actions",
-      "refs": "tag: backup/main-pre-drop-20261014T000926Z",
-      "position": {
-        "x": 840,
-        "y": 300,
-        "lane": 2,
-        "radius": 6,
-        "depth": 4,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "7ebc06cf68b59ef260c85ee12e1a56cb2240061e",
-      "short": "7ebc06c",
-      "parents": "31f06ac642574865a8e8529475da0f35d4e630ac",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-10-14T00:03:12+02:00",
-      "timestamp": 1791928992,
-      "subject": "chore(dc-init): update workflows,actions",
-      "refs": "tag: backup/main-pre-drop-20261014T022056Z",
-      "position": {
-        "x": 360,
-        "y": 380,
-        "lane": -2,
-        "radius": 6,
-        "depth": 5,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "107c80c869fa85b1835add624d5b69d429a38caa",
-      "short": "107c80c",
-      "parents": "1ae71eeb4d93ea5536b277bf73c478c54506b184",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-06-01T04:27:40Z",
-      "timestamp": 1780288060,
-      "subject": "chore: update git tree visualisation",
-      "refs": "",
-      "position": {
-        "x": 960,
-        "y": 460,
-        "lane": 3,
-        "radius": 6,
-        "depth": 6,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
       }
     },
     {
@@ -166,74 +2014,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 540,
+        "y": 5420,
         "lane": 0,
         "radius": 6,
-        "depth": 7,
+        "depth": 95,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "ff898098561b1c2894640ec131726308d9a44494",
-      "short": "ff89809",
-      "parents": "2315d2a291dad3d4d5e4c351bbce9b91f2cf6d57",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-06-01T04:27:40Z",
-      "timestamp": 1780288060,
-      "subject": "chore: update git tree visualisation",
-      "refs": "",
-      "position": {
-        "x": 240,
-        "y": 580,
-        "lane": -3,
-        "radius": 6,
-        "depth": 8,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "31f06ac642574865a8e8529475da0f35d4e630ac",
-      "short": "31f06ac",
-      "parents": "c4fec067be31a36318ddd12840a139879dc96b2f",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-06-01T04:27:40Z",
-      "timestamp": 1780288060,
-      "subject": "chore: update git tree visualisation",
-      "refs": "",
-      "position": {
-        "x": 1080,
-        "y": 660,
-        "lane": 4,
-        "radius": 6,
-        "depth": 9,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "1ae71eeb4d93ea5536b277bf73c478c54506b184",
-      "short": "1ae71ee",
-      "parents": "ce753eaebb437300b481d80bce6bc7310e9cb16c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:13:31+02:00",
-      "timestamp": 1780254811,
-      "subject": "feat: add --continue flag to control progress resume in detect-fortnite.py",
-      "refs": "",
-      "position": {
-        "x": 120,
-        "y": 740,
-        "lane": -4,
-        "radius": 6,
-        "depth": 10,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -250,74 +2035,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 820,
+        "y": 5460,
         "lane": 0,
         "radius": 6,
-        "depth": 11,
+        "depth": 96,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2315d2a291dad3d4d5e4c351bbce9b91f2cf6d57",
-      "short": "2315d2a",
-      "parents": "e27d1facf1805a7fbd4110ad4ae411feb9100f4c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:13:31+02:00",
-      "timestamp": 1780254811,
-      "subject": "feat: add --continue flag to control progress resume in detect-fortnite.py",
-      "refs": "",
-      "position": {
-        "x": 1200,
-        "y": 860,
-        "lane": 5,
-        "radius": 6,
-        "depth": 12,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "c4fec067be31a36318ddd12840a139879dc96b2f",
-      "short": "c4fec06",
-      "parents": "e8d0a01b5b7ca8c4158ff0c7f3c90069f8c1500a",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:13:31+02:00",
-      "timestamp": 1780254811,
-      "subject": "feat: add --continue flag to control progress resume in detect-fortnite.py",
-      "refs": "",
-      "position": {
-        "x": 0,
-        "y": 940,
-        "lane": -5,
-        "radius": 6,
-        "depth": 13,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "ce753eaebb437300b481d80bce6bc7310e9cb16c",
-      "short": "ce753ea",
-      "parents": "d58d67601ab5da0b885625220762ad0938155416",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:12:49+02:00",
-      "timestamp": 1780254769,
-      "subject": "feat: add automatic progress saving and resume to detect-fortnite.py for long video support",
-      "refs": "",
-      "position": {
-        "x": 1320,
-        "y": 1020,
-        "lane": 6,
-        "radius": 6,
-        "depth": 14,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -334,74 +2056,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 1100,
+        "y": 5500,
         "lane": 0,
         "radius": 6,
-        "depth": 15,
+        "depth": 97,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "e27d1facf1805a7fbd4110ad4ae411feb9100f4c",
-      "short": "e27d1fa",
-      "parents": "417822f8facc8dc431d1b5c29afed84d3c78cbda",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:12:49+02:00",
-      "timestamp": 1780254769,
-      "subject": "feat: add automatic progress saving and resume to detect-fortnite.py for long video support",
-      "refs": "",
-      "position": {
-        "x": -120,
-        "y": 1140,
-        "lane": -6,
-        "radius": 6,
-        "depth": 16,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "e8d0a01b5b7ca8c4158ff0c7f3c90069f8c1500a",
-      "short": "e8d0a01",
-      "parents": "8d084551a28c298a6749c77c36b39ef1596e8b30",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T21:12:49+02:00",
-      "timestamp": 1780254769,
-      "subject": "feat: add automatic progress saving and resume to detect-fortnite.py for long video support",
-      "refs": "",
-      "position": {
-        "x": 1440,
-        "y": 1220,
-        "lane": 7,
-        "radius": 6,
-        "depth": 17,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "d58d67601ab5da0b885625220762ad0938155416",
-      "short": "d58d676",
-      "parents": "2f3f6bb3386bdbc3621b6f8bf8bdeb56e49c55a2",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:48:36+02:00",
-      "timestamp": 1780253316,
-      "subject": "Fortnite OCR: only count highlights when kill counter increments (true kill detection)",
-      "refs": "",
-      "position": {
-        "x": -240,
-        "y": 1300,
-        "lane": -7,
-        "radius": 6,
-        "depth": 18,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -418,74 +2077,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 1380,
+        "y": 5540,
         "lane": 0,
         "radius": 6,
-        "depth": 19,
+        "depth": 98,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "417822f8facc8dc431d1b5c29afed84d3c78cbda",
-      "short": "417822f",
-      "parents": "16fdb92ef658ab0327fabf186e6534c15931de43",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:48:36+02:00",
-      "timestamp": 1780253316,
-      "subject": "Fortnite OCR: only count highlights when kill counter increments (true kill detection)",
-      "refs": "",
-      "position": {
-        "x": 1560,
-        "y": 1420,
-        "lane": 8,
-        "radius": 6,
-        "depth": 20,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "8d084551a28c298a6749c77c36b39ef1596e8b30",
-      "short": "8d08455",
-      "parents": "6d7c518bfd9de707333bded3181e9c7d5a8746c0",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:48:36+02:00",
-      "timestamp": 1780253316,
-      "subject": "Fortnite OCR: only count highlights when kill counter increments (true kill detection)",
-      "refs": "",
-      "position": {
-        "x": -360,
-        "y": 1500,
-        "lane": -8,
-        "radius": 6,
-        "depth": 21,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2f3f6bb3386bdbc3621b6f8bf8bdeb56e49c55a2",
-      "short": "2f3f6bb",
-      "parents": "aac7b27e075410de80acd12d2f20bd6d7a2ff738",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:42:59+02:00",
-      "timestamp": 1780252979,
-      "subject": "Fortnite OCR: reduce polling to every 3 seconds (0.33fps) for efficient kill counter detection",
-      "refs": "",
-      "position": {
-        "x": 1680,
-        "y": 1580,
-        "lane": 9,
-        "radius": 6,
-        "depth": 22,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -502,74 +2098,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 1660,
+        "y": 5580,
         "lane": 0,
         "radius": 6,
-        "depth": 23,
+        "depth": 99,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "16fdb92ef658ab0327fabf186e6534c15931de43",
-      "short": "16fdb92",
-      "parents": "8cbaee7e74705b90e43c13fc7aac246af9fe395c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:42:59+02:00",
-      "timestamp": 1780252979,
-      "subject": "Fortnite OCR: reduce polling to every 3 seconds (0.33fps) for efficient kill counter detection",
-      "refs": "",
-      "position": {
-        "x": -480,
-        "y": 1700,
-        "lane": -9,
-        "radius": 6,
-        "depth": 24,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "6d7c518bfd9de707333bded3181e9c7d5a8746c0",
-      "short": "6d7c518",
-      "parents": "d5bb3361e0aa6b01c9df5b9a14a1e8fa89a77b25",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:42:59+02:00",
-      "timestamp": 1780252979,
-      "subject": "Fortnite OCR: reduce polling to every 3 seconds (0.33fps) for efficient kill counter detection",
-      "refs": "",
-      "position": {
-        "x": 1800,
-        "y": 1780,
-        "lane": 10,
-        "radius": 6,
-        "depth": 25,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "aac7b27e075410de80acd12d2f20bd6d7a2ff738",
-      "short": "aac7b27",
-      "parents": "f96fab997682432696f68502862108fe6fcc7c1d",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:39+02:00",
-      "timestamp": 1780252659,
-      "subject": "Fortnite kill counter: add confirmed region and robust extraction script with image enhancement for OCR reliability",
-      "refs": "",
-      "position": {
-        "x": -600,
-        "y": 1860,
-        "lane": -10,
-        "radius": 6,
-        "depth": 26,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -586,74 +2119,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 1940,
+        "y": 5620,
         "lane": 0,
         "radius": 6,
-        "depth": 27,
+        "depth": 100,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "8cbaee7e74705b90e43c13fc7aac246af9fe395c",
-      "short": "8cbaee7",
-      "parents": "2e160cf3ca2d1c77bcd91e762898c32af7ae4e17",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:39+02:00",
-      "timestamp": 1780252659,
-      "subject": "Fortnite kill counter: add confirmed region and robust extraction script with image enhancement for OCR reliability",
-      "refs": "",
-      "position": {
-        "x": 1920,
-        "y": 1980,
-        "lane": 11,
-        "radius": 6,
-        "depth": 28,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "d5bb3361e0aa6b01c9df5b9a14a1e8fa89a77b25",
-      "short": "d5bb336",
-      "parents": "972b09fd6c8210fcdb70e28014e66ef694ee116b",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:39+02:00",
-      "timestamp": 1780252659,
-      "subject": "Fortnite kill counter: add confirmed region and robust extraction script with image enhancement for OCR reliability",
-      "refs": "",
-      "position": {
-        "x": -720,
-        "y": 2060,
-        "lane": -11,
-        "radius": 6,
-        "depth": 29,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "f96fab997682432696f68502862108fe6fcc7c1d",
-      "short": "f96fab9",
-      "parents": "0034ae66860d6c4eb4a0accbb1146f302febc632",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:31+02:00",
-      "timestamp": 1780252651,
-      "subject": "Pipeline: OCR stack install, player filter, and Fortnite OCR integration; training script updates",
-      "refs": "",
-      "position": {
-        "x": 2040,
-        "y": 2140,
-        "lane": 12,
-        "radius": 6,
-        "depth": 30,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -670,74 +2140,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 2220,
+        "y": 5660,
         "lane": 0,
         "radius": 6,
-        "depth": 31,
+        "depth": 101,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2e160cf3ca2d1c77bcd91e762898c32af7ae4e17",
-      "short": "2e160cf",
-      "parents": "3fbaad80e6fbcef5a01fad738be59527e999b10e",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:31+02:00",
-      "timestamp": 1780252651,
-      "subject": "Pipeline: OCR stack install, player filter, and Fortnite OCR integration; training script updates",
-      "refs": "",
-      "position": {
-        "x": -840,
-        "y": 2260,
-        "lane": -12,
-        "radius": 6,
-        "depth": 32,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "972b09fd6c8210fcdb70e28014e66ef694ee116b",
-      "short": "972b09f",
-      "parents": "46935611c012251236179726266c5940ba0a736f",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T20:37:31+02:00",
-      "timestamp": 1780252651,
-      "subject": "Pipeline: OCR stack install, player filter, and Fortnite OCR integration; training script updates",
-      "refs": "",
-      "position": {
-        "x": 2160,
-        "y": 2340,
-        "lane": 13,
-        "radius": 6,
-        "depth": 33,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "0034ae66860d6c4eb4a0accbb1146f302febc632",
-      "short": "0034ae6",
-      "parents": "a100ea9155887618906588339014f36912562dd9",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T19:25:07+02:00",
-      "timestamp": 1780248307,
-      "subject": "Fix incompatible pointer type in OrtValue Run call for GCC 15",
-      "refs": "",
-      "position": {
-        "x": -960,
-        "y": 2420,
-        "lane": -13,
-        "radius": 6,
-        "depth": 34,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -754,74 +2161,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 2500,
+        "y": 5700,
         "lane": 0,
         "radius": 6,
-        "depth": 35,
+        "depth": 102,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "3fbaad80e6fbcef5a01fad738be59527e999b10e",
-      "short": "3fbaad8",
-      "parents": "7e9fa5b5ce5df38eac575c3e992e0d00ccd3bf39",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T19:25:07+02:00",
-      "timestamp": 1780248307,
-      "subject": "Fix incompatible pointer type in OrtValue Run call for GCC 15",
-      "refs": "",
-      "position": {
-        "x": 2280,
-        "y": 2540,
-        "lane": 14,
-        "radius": 6,
-        "depth": 36,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "46935611c012251236179726266c5940ba0a736f",
-      "short": "4693561",
-      "parents": "3637af61633ca3daf551b965646613f04118cb2c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T19:25:07+02:00",
-      "timestamp": 1780248307,
-      "subject": "Fix incompatible pointer type in OrtValue Run call for GCC 15",
-      "refs": "",
-      "position": {
-        "x": -1080,
-        "y": 2620,
-        "lane": -14,
-        "radius": 6,
-        "depth": 37,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "a100ea9155887618906588339014f36912562dd9",
-      "short": "a100ea9",
-      "parents": "5e35211cc0194af414ab9325e92a1c4fe13c6733",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T18:39:12+02:00",
-      "timestamp": 1780245552,
-      "subject": "chore: update actions + workflows",
-      "refs": "",
-      "position": {
-        "x": 2400,
-        "y": 2700,
-        "lane": 15,
-        "radius": 6,
-        "depth": 38,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -838,74 +2182,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 2780,
+        "y": 5740,
         "lane": 0,
         "radius": 6,
-        "depth": 39,
+        "depth": 103,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "7e9fa5b5ce5df38eac575c3e992e0d00ccd3bf39",
-      "short": "7e9fa5b",
-      "parents": "b2b8d6ea077589edf4ee87c536ebbb18db8fc6c2",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T18:39:12+02:00",
-      "timestamp": 1780245552,
-      "subject": "chore: update actions + workflows",
-      "refs": "",
-      "position": {
-        "x": -1200,
-        "y": 2820,
-        "lane": -15,
-        "radius": 6,
-        "depth": 40,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "3637af61633ca3daf551b965646613f04118cb2c",
-      "short": "3637af6",
-      "parents": "f9675df7a3dafac39adcd7387d8e7c6f2cd4b64d",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-05-31T18:39:12+02:00",
-      "timestamp": 1780245552,
-      "subject": "chore: update actions + workflows",
-      "refs": "",
-      "position": {
-        "x": 2520,
-        "y": 2900,
-        "lane": 16,
-        "radius": 6,
-        "depth": 41,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "5e35211cc0194af414ab9325e92a1c4fe13c6733",
-      "short": "5e35211",
-      "parents": "a61c486ed3c5ea4d3f81d79ca7ba559479c474fd",
-      "author": "xaostech[bot]",
-      "email": "260314499+xaostech[bot]@users.noreply.github.com",
-      "date": "2026-04-01T02:13:24Z",
-      "timestamp": 1775009604,
-      "subject": "Merge pull request #3 from XAOSTECH:anglicise/20260401-021254",
-      "refs": "",
-      "position": {
-        "x": -1320,
-        "y": 2980,
-        "lane": -16,
-        "radius": 6,
-        "depth": 42,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -922,74 +2203,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 3060,
+        "y": 5780,
         "lane": 0,
         "radius": 6,
-        "depth": 43,
+        "depth": 104,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "b2b8d6ea077589edf4ee87c536ebbb18db8fc6c2",
-      "short": "b2b8d6e",
-      "parents": "dde74d2f19fb605a39e4a1a05821d8fc1fb7873e",
-      "author": "xaostech[bot]",
-      "email": "260314499+xaostech[bot]@users.noreply.github.com",
-      "date": "2026-04-01T02:13:24Z",
-      "timestamp": 1775009604,
-      "subject": "Merge pull request #3 from XAOSTECH:anglicise/20260401-021254",
-      "refs": "",
-      "position": {
-        "x": 2640,
-        "y": 3100,
-        "lane": 17,
-        "radius": 6,
-        "depth": 44,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "f9675df7a3dafac39adcd7387d8e7c6f2cd4b64d",
-      "short": "f9675df",
-      "parents": "c38349fe9bbfec53f701482da69dac9146b19e92",
-      "author": "xaostech[bot]",
-      "email": "260314499+xaostech[bot]@users.noreply.github.com",
-      "date": "2026-04-01T02:13:24Z",
-      "timestamp": 1775009604,
-      "subject": "Merge pull request #3 from XAOSTECH:anglicise/20260401-021254",
-      "refs": "",
-      "position": {
-        "x": -1440,
-        "y": 3180,
-        "lane": -17,
-        "radius": 6,
-        "depth": 45,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "a61c486ed3c5ea4d3f81d79ca7ba559479c474fd",
-      "short": "a61c486",
-      "parents": "090552388e7f8ede8c96030039f0126340292c7b",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-04-01T02:12:54Z",
-      "timestamp": 1775009574,
-      "subject": "chore: convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": 2760,
-        "y": 3260,
-        "lane": 18,
-        "radius": 6,
-        "depth": 46,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1006,95 +2224,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 3340,
+        "y": 5820,
         "lane": 0,
         "radius": 6,
-        "depth": 47,
+        "depth": 105,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "dde74d2f19fb605a39e4a1a05821d8fc1fb7873e",
-      "short": "dde74d2",
-      "parents": "2028a1d560f6f7a102dbdc3c773962f27b1247d1",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-04-01T02:12:54Z",
-      "timestamp": 1775009574,
-      "subject": "chore: convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": -1560,
-        "y": 3380,
-        "lane": -18,
-        "radius": 6,
-        "depth": 48,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "c38349fe9bbfec53f701482da69dac9146b19e92",
-      "short": "c38349f",
-      "parents": "75adca54fb716f261933915676a1c1b22a9e1598",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-04-01T02:12:54Z",
-      "timestamp": 1775009574,
-      "subject": "chore: convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": 2880,
-        "y": 3460,
-        "lane": 19,
-        "radius": 6,
-        "depth": 49,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "090552388e7f8ede8c96030039f0126340292c7b",
-      "short": "0905523",
-      "parents": "2ce98736ce81ee270ce8750e7858f390eef35ae8",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-30T02:52:40Z",
-      "timestamp": 1774839160,
-      "subject": "chore: update git tree visualisation",
-      "refs": "",
-      "position": {
-        "x": -1680,
-        "y": 3540,
-        "lane": -19,
-        "radius": 6,
-        "depth": 50,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2ce98736ce81ee270ce8750e7858f390eef35ae8",
-      "short": "2ce9873",
-      "parents": "2133034da6beb962bdb5c7a29e04857357d3d1d8",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-23T17:55:15+01:00",
-      "timestamp": 1774284915,
-      "subject": "chore(dc-init): load workflows,actions",
-      "refs": "",
-      "position": {
-        "x": 3000,
-        "y": 3620,
-        "lane": 20,
-        "radius": 6,
-        "depth": 51,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1111,116 +2245,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 3700,
+        "y": 5860,
         "lane": 0,
         "radius": 6,
-        "depth": 52,
+        "depth": 106,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2028a1d560f6f7a102dbdc3c773962f27b1247d1",
-      "short": "2028a1d",
-      "parents": "2236b4e601cb1ed1ebc6b11734368a2141db6a8c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-23T17:55:15+01:00",
-      "timestamp": 1774284915,
-      "subject": "chore(dc-init): load workflows,actions",
-      "refs": "",
-      "position": {
-        "x": -1800,
-        "y": 3740,
-        "lane": -20,
-        "radius": 6,
-        "depth": 53,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "75adca54fb716f261933915676a1c1b22a9e1598",
-      "short": "75adca5",
-      "parents": "3eb2e7ba392ef17d4122bbc59755a416846cef1f",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-23T17:55:15+01:00",
-      "timestamp": 1774284915,
-      "subject": "chore(dc-init): load workflows,actions",
-      "refs": "",
-      "position": {
-        "x": 3120,
-        "y": 3820,
-        "lane": 21,
-        "radius": 6,
-        "depth": 54,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2133034da6beb962bdb5c7a29e04857357d3d1d8",
-      "short": "2133034",
-      "parents": "995faf3e0312430519f435e356bd05dab3e1dd11",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-16T02:48:42Z",
-      "timestamp": 1773629322,
-      "subject": "chore: update git tree visualisation",
-      "refs": "",
-      "position": {
-        "x": -1920,
-        "y": 3900,
-        "lane": -21,
-        "radius": 6,
-        "depth": 55,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "995faf3e0312430519f435e356bd05dab3e1dd11",
-      "short": "995faf3",
-      "parents": "8663a88f958ad92dc37b9d58fb9c4b2486483a1c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-15T06:29:24+01:00",
-      "timestamp": 1773552564,
-      "subject": "chore(dc-init): update workflows,actions",
-      "refs": "",
-      "position": {
-        "x": 3240,
-        "y": 3980,
-        "lane": 22,
-        "radius": 6,
-        "depth": 56,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "8663a88f958ad92dc37b9d58fb9c4b2486483a1c",
-      "short": "8663a88",
-      "parents": "d8b836808be6480966dafd3c8452956cc364b069",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-06T05:32:33+01:00",
-      "timestamp": 1772771553,
-      "subject": "chore(dc-init): update workflows and actions",
-      "refs": "",
-      "position": {
-        "x": -2040,
-        "y": 4060,
-        "lane": -22,
-        "radius": 6,
-        "depth": 57,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1237,75 +2266,12 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 4140,
+        "y": 5900,
         "lane": 0,
         "radius": 6,
-        "depth": 58,
+        "depth": 107,
         "is_trunk": true,
         "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "2236b4e601cb1ed1ebc6b11734368a2141db6a8c",
-      "short": "2236b4e",
-      "parents": "1de2e7c239ae4ca4f7143c5f7f815ff7a8bd7825",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-06T05:32:33+01:00",
-      "timestamp": 1772771553,
-      "subject": "chore(dc-init): update workflows and actions",
-      "refs": "",
-      "position": {
-        "x": 3360,
-        "y": 4180,
-        "lane": 23,
-        "radius": 6,
-        "depth": 59,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "3eb2e7ba392ef17d4122bbc59755a416846cef1f",
-      "short": "3eb2e7b",
-      "parents": "e4679f964780e869dd99820dd7294744ef27d036",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-03-06T05:32:33+01:00",
-      "timestamp": 1772771553,
-      "subject": "chore(dc-init): update workflows and actions",
-      "refs": "",
-      "position": {
-        "x": -2160,
-        "y": 4260,
-        "lane": -23,
-        "radius": 6,
-        "depth": 60,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "d8b836808be6480966dafd3c8452956cc364b069",
-      "short": "d8b8368",
-      "parents": "30ebb8fa821fd68432d62f2bf77bc7131faec6a2 55810b3f98d222be43d07153468f20a14529ba21",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-01T02:02:32Z",
-      "timestamp": 1772330552,
-      "subject": "Merge pull request #2 from XAOSTECH:anglicise/20260301-020200\\n\\nchore: Convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": 3480,
-        "y": 4340,
-        "lane": 24,
-        "radius": 10,
-        "depth": 61,
-        "is_trunk": false,
-        "is_merge": true,
         "is_fork": false
       }
     },
@@ -1321,74 +2287,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 4420,
+        "y": 5940,
         "lane": 0,
         "radius": 6,
-        "depth": 62,
+        "depth": 108,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "1de2e7c239ae4ca4f7143c5f7f815ff7a8bd7825",
-      "short": "1de2e7c",
-      "parents": "d6645b37167f5d7f530b702f255154506f74428e",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-01T02:02:32Z",
-      "timestamp": 1772330552,
-      "subject": "Merge pull request #2 from XAOSTECH:anglicise/20260301-020200\\n\\nchore: Convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": -2280,
-        "y": 4460,
-        "lane": -24,
-        "radius": 6,
-        "depth": 63,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "e4679f964780e869dd99820dd7294744ef27d036",
-      "short": "e4679f9",
-      "parents": "8c390c975ee3dedea98a8ef428a1ada4cefe82f7",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-01T02:02:32Z",
-      "timestamp": 1772330552,
-      "subject": "Merge pull request #2 from XAOSTECH:anglicise/20260301-020200\\n\\nchore: Convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": 3600,
-        "y": 4540,
-        "lane": 25,
-        "radius": 6,
-        "depth": 64,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "55810b3f98d222be43d07153468f20a14529ba21",
-      "short": "55810b3",
-      "parents": "30ebb8fa821fd68432d62f2bf77bc7131faec6a2",
-      "author": "xaos-bot",
-      "email": "262248812+xaos-bot@users.noreply.github.com",
-      "date": "2026-03-01T02:02:00Z",
-      "timestamp": 1772330520,
-      "subject": "chore: convert American spellings to British English",
-      "refs": "",
-      "position": {
-        "x": -2400,
-        "y": 4620,
-        "lane": -25,
-        "radius": 6,
-        "depth": 65,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1405,95 +2308,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 4700,
+        "y": 5980,
         "lane": 0,
         "radius": 6,
-        "depth": 66,
+        "depth": 109,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "30ebb8fa821fd68432d62f2bf77bc7131faec6a2",
-      "short": "30ebb8f",
-      "parents": "60a8fb01db3e3f87bd55745cdd5061d05a3ad087",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-23T01:09:14+01:00",
-      "timestamp": 1771805354,
-      "subject": "dc-init",
-      "refs": "",
-      "position": {
-        "x": 3720,
-        "y": 4740,
-        "lane": 26,
-        "radius": 9,
-        "depth": 67,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": true
-      }
-    },
-    {
-      "sha": "d6645b37167f5d7f530b702f255154506f74428e",
-      "short": "d6645b3",
-      "parents": "e2d30a4967c4951e39337719d495ad17e2e41492",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-23T01:09:14+01:00",
-      "timestamp": 1771805354,
-      "subject": "dc-init",
-      "refs": "",
-      "position": {
-        "x": -2520,
-        "y": 4820,
-        "lane": -26,
-        "radius": 6,
-        "depth": 68,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "8c390c975ee3dedea98a8ef428a1ada4cefe82f7",
-      "short": "8c390c9",
-      "parents": "0e081543b20c56e27fda95c2d422ea41abe50a3a",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-23T01:09:14+01:00",
-      "timestamp": 1771805354,
-      "subject": "dc-init",
-      "refs": "",
-      "position": {
-        "x": 3840,
-        "y": 4900,
-        "lane": 27,
-        "radius": 6,
-        "depth": 69,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "6eec9226cf7fc498c8ffa7b9e9417aac816e34d1",
-      "short": "6eec922",
-      "parents": "60a8fb01db3e3f87bd55745cdd5061d05a3ad087",
-      "author": "github-actions[bot]",
-      "email": "github-actions[bot]@users.noreply.github.com",
-      "date": "2026-02-23T00:03:04Z",
-      "timestamp": 1771804984,
-      "subject": "chore: convert American spellings to British English",
-      "refs": "origin/anglicise/20260223-000304",
-      "position": {
-        "x": -2640,
-        "y": 4980,
-        "lane": -27,
-        "radius": 6,
-        "depth": 70,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1510,74 +2329,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 5060,
+        "y": 6020,
         "lane": 0,
         "radius": 6,
-        "depth": 71,
+        "depth": 110,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "60a8fb01db3e3f87bd55745cdd5061d05a3ad087",
-      "short": "60a8fb0",
-      "parents": "5771e20e34ab36ad15e4bb65a871bfd4cba5f696",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-01T18:51:13+01:00",
-      "timestamp": 1769968273,
-      "subject": "chore:refactor container",
-      "refs": "",
-      "position": {
-        "x": 3960,
-        "y": 5100,
-        "lane": 28,
-        "radius": 9,
-        "depth": 72,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": true
-      }
-    },
-    {
-      "sha": "e2d30a4967c4951e39337719d495ad17e2e41492",
-      "short": "e2d30a4",
-      "parents": "aee1852ffcda0083a4981c73b8d9f959026800f0",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-01T18:51:13+01:00",
-      "timestamp": 1769968273,
-      "subject": "chore:refactor container",
-      "refs": "",
-      "position": {
-        "x": -2760,
-        "y": 5180,
-        "lane": -28,
-        "radius": 6,
-        "depth": 73,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "0e081543b20c56e27fda95c2d422ea41abe50a3a",
-      "short": "0e08154",
-      "parents": "0b32c4e92c19c94228e659489cea1881ae7a49f8",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-02-01T18:51:13+01:00",
-      "timestamp": 1769968273,
-      "subject": "chore:refactor container",
-      "refs": "",
-      "position": {
-        "x": 4080,
-        "y": 5260,
-        "lane": 29,
-        "radius": 6,
-        "depth": 74,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1594,74 +2350,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 5340,
+        "y": 6060,
         "lane": 0,
         "radius": 6,
-        "depth": 75,
+        "depth": 111,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "5771e20e34ab36ad15e4bb65a871bfd4cba5f696",
-      "short": "5771e20",
-      "parents": "db63b5da18012013b9f3a47acc393747f8544a4d",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:55:58+01:00",
-      "timestamp": 1769882158,
-      "subject": "fix(devcontainer): recreate examples + add minimal configs",
-      "refs": "",
-      "position": {
-        "x": -2880,
-        "y": 5380,
-        "lane": -29,
-        "radius": 6,
-        "depth": 76,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "aee1852ffcda0083a4981c73b8d9f959026800f0",
-      "short": "aee1852",
-      "parents": "4e5437318b37c643b032ffbf31363e7defba8a0a",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:55:58+01:00",
-      "timestamp": 1769882158,
-      "subject": "fix(devcontainer): recreate examples + add minimal configs",
-      "refs": "",
-      "position": {
-        "x": 4200,
-        "y": 5460,
-        "lane": 30,
-        "radius": 6,
-        "depth": 77,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "0b32c4e92c19c94228e659489cea1881ae7a49f8",
-      "short": "0b32c4e",
-      "parents": "679cc1d3c6f523ccea9716ff2ee2108de238bf72",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:55:58+01:00",
-      "timestamp": 1769882158,
-      "subject": "fix(devcontainer): recreate examples + add minimal configs",
-      "refs": "",
-      "position": {
-        "x": -3000,
-        "y": 5540,
-        "lane": -30,
-        "radius": 6,
-        "depth": 78,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1678,74 +2371,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 5620,
+        "y": 6100,
         "lane": 0,
         "radius": 6,
-        "depth": 79,
+        "depth": 112,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "db63b5da18012013b9f3a47acc393747f8544a4d",
-      "short": "db63b5d",
-      "parents": "180cdc85d22eff0d660cae8d74402366b666138d",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:43:20+01:00",
-      "timestamp": 1769881400,
-      "subject": "fix(devcontainer): fix perm && pip installation",
-      "refs": "",
-      "position": {
-        "x": 4320,
-        "y": 5660,
-        "lane": 31,
-        "radius": 6,
-        "depth": 80,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "4e5437318b37c643b032ffbf31363e7defba8a0a",
-      "short": "4e54373",
-      "parents": "83c1bb6c2a0f4684ea9b0c803a81bf36636492a7",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:43:20+01:00",
-      "timestamp": 1769881400,
-      "subject": "fix(devcontainer): fix perm && pip installation",
-      "refs": "",
-      "position": {
-        "x": -3120,
-        "y": 5740,
-        "lane": -31,
-        "radius": 6,
-        "depth": 81,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "679cc1d3c6f523ccea9716ff2ee2108de238bf72",
-      "short": "679cc1d",
-      "parents": "751b6d1cbe17116096f941c51daa1aede14e6c6a",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T18:43:20+01:00",
-      "timestamp": 1769881400,
-      "subject": "fix(devcontainer): fix perm && pip installation",
-      "refs": "",
-      "position": {
-        "x": 4440,
-        "y": 5820,
-        "lane": 32,
-        "radius": 6,
-        "depth": 82,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1762,74 +2392,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 5900,
+        "y": 6140,
         "lane": 0,
         "radius": 6,
-        "depth": 83,
+        "depth": 113,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "180cdc85d22eff0d660cae8d74402366b666138d",
-      "short": "180cdc8",
-      "parents": "cccf6a0fad07889c313f6d06774d6b963176155e",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:49:13+01:00",
-      "timestamp": 1769878153,
-      "subject": "chore(devcontainer cleanup)",
-      "refs": "",
-      "position": {
-        "x": -3240,
-        "y": 5940,
-        "lane": -32,
-        "radius": 6,
-        "depth": 84,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "83c1bb6c2a0f4684ea9b0c803a81bf36636492a7",
-      "short": "83c1bb6",
-      "parents": "35ee519b14520dc8660ab462856a753e3c698af3",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:49:13+01:00",
-      "timestamp": 1769878153,
-      "subject": "chore(devcontainer cleanup)",
-      "refs": "",
-      "position": {
-        "x": 4560,
-        "y": 6020,
-        "lane": 33,
-        "radius": 6,
-        "depth": 85,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "751b6d1cbe17116096f941c51daa1aede14e6c6a",
-      "short": "751b6d1",
-      "parents": "35ee519b14520dc8660ab462856a753e3c698af3",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:49:13+01:00",
-      "timestamp": 1769878153,
-      "subject": "chore(devcontainer cleanup)",
-      "refs": "",
-      "position": {
-        "x": -3360,
-        "y": 6100,
-        "lane": -33,
-        "radius": 6,
-        "depth": 86,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1849,52 +2416,10 @@
         "y": 6180,
         "lane": 0,
         "radius": 6,
-        "depth": 87,
+        "depth": 114,
         "is_trunk": true,
         "is_merge": false,
         "is_fork": false
-      }
-    },
-    {
-      "sha": "cccf6a0fad07889c313f6d06774d6b963176155e",
-      "short": "cccf6a0",
-      "parents": "cf13e27dd066340737e4956a0728b589d5e1bc90",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:20:16+01:00",
-      "timestamp": 1769876416,
-      "subject": "feat: add dynamic nvm, YOLOv8n ONNX, and example configs",
-      "refs": "",
-      "position": {
-        "x": 4680,
-        "y": 6220,
-        "lane": 34,
-        "radius": 6,
-        "depth": 88,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "35ee519b14520dc8660ab462856a753e3c698af3",
-      "short": "35ee519",
-      "parents": "b446348eab6f36c92ca91f53745efa8f70405644",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:20:16+01:00",
-      "timestamp": 1769876416,
-      "subject": "feat: add dynamic nvm, YOLOv8n ONNX, and example configs",
-      "refs": "",
-      "position": {
-        "x": -3480,
-        "y": 6300,
-        "lane": -34,
-        "radius": 9,
-        "depth": 89,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": true
       }
     },
     {
@@ -1909,53 +2434,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 6380,
+        "y": 6220,
         "lane": 0,
         "radius": 6,
-        "depth": 90,
+        "depth": 115,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "cf13e27dd066340737e4956a0728b589d5e1bc90",
-      "short": "cf13e27",
-      "parents": "acd8047d0d8f3e36d875a5aa2071592ce4532732",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:18:30+01:00",
-      "timestamp": 1769876310,
-      "subject": "feat: add yt-dlp, sqlite3, cookie handling for video downloads",
-      "refs": "",
-      "position": {
-        "x": 4800,
-        "y": 6420,
-        "lane": 35,
-        "radius": 6,
-        "depth": 91,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "b446348eab6f36c92ca91f53745efa8f70405644",
-      "short": "b446348",
-      "parents": "48efd7b831a1704d49f6cafa13f11763c2eb0484",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T17:18:30+01:00",
-      "timestamp": 1769876310,
-      "subject": "feat: add yt-dlp, sqlite3, cookie handling for video downloads",
-      "refs": "",
-      "position": {
-        "x": -3600,
-        "y": 6500,
-        "lane": -35,
-        "radius": 6,
-        "depth": 92,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -1972,53 +2455,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 6580,
+        "y": 6260,
         "lane": 0,
         "radius": 6,
-        "depth": 93,
+        "depth": 116,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "acd8047d0d8f3e36d875a5aa2071592ce4532732",
-      "short": "acd8047",
-      "parents": "137be8be768aa2e45b0f97357649645285de6655",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T16:52:34+01:00",
-      "timestamp": 1769874754,
-      "subject": "feat: Add YOLO-based gaming highlight detection",
-      "refs": "",
-      "position": {
-        "x": 4920,
-        "y": 6620,
-        "lane": 36,
-        "radius": 6,
-        "depth": 94,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "48efd7b831a1704d49f6cafa13f11763c2eb0484",
-      "short": "48efd7b",
-      "parents": "29b9d2f2909449786da3f0be26ec68d792a49c3f",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-31T16:52:34+01:00",
-      "timestamp": 1769874754,
-      "subject": "feat: Add YOLO-based gaming highlight detection",
-      "refs": "",
-      "position": {
-        "x": -3720,
-        "y": 6700,
-        "lane": -36,
-        "radius": 6,
-        "depth": 95,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -2035,53 +2476,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 6780,
+        "y": 6300,
         "lane": 0,
         "radius": 6,
-        "depth": 96,
+        "depth": 117,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "137be8be768aa2e45b0f97357649645285de6655",
-      "short": "137be8b",
-      "parents": "3b971b759ba8bff73caff7d8b0ac8bf3e811195f",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T23:02:36+01:00",
-      "timestamp": 1769810556,
-      "subject": "chore(cleanup)",
-      "refs": "",
-      "position": {
-        "x": 5040,
-        "y": 6820,
-        "lane": 37,
-        "radius": 6,
-        "depth": 97,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "29b9d2f2909449786da3f0be26ec68d792a49c3f",
-      "short": "29b9d2f",
-      "parents": "8ca38709d7e50f0edf8c2b6ac1f5ab59e8f893bf",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T23:02:36+01:00",
-      "timestamp": 1769810556,
-      "subject": "chore(cleanup)",
-      "refs": "",
-      "position": {
-        "x": -3840,
-        "y": 6900,
-        "lane": -37,
-        "radius": 6,
-        "depth": 98,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -2098,53 +2497,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 6980,
+        "y": 6340,
         "lane": 0,
         "radius": 6,
-        "depth": 99,
+        "depth": 118,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "3b971b759ba8bff73caff7d8b0ac8bf3e811195f",
-      "short": "3b971b7",
-      "parents": "3467eaeca4bc31834a0407f41f2ddbe31d54470e",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T22:06:04+01:00",
-      "timestamp": 1769807164,
-      "subject": "feat(v0.3): YouTube fetch + processed tracking + ResNet50 model",
-      "refs": "",
-      "position": {
-        "x": 5160,
-        "y": 7020,
-        "lane": 38,
-        "radius": 6,
-        "depth": 100,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "8ca38709d7e50f0edf8c2b6ac1f5ab59e8f893bf",
-      "short": "8ca3870",
-      "parents": "e8f930d1594dc2dcecac37faeb27057fd85246e0",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T22:06:04+01:00",
-      "timestamp": 1769807164,
-      "subject": "feat(v0.3): YouTube fetch + processed tracking + ResNet50 model",
-      "refs": "",
-      "position": {
-        "x": -3960,
-        "y": 7100,
-        "lane": -38,
-        "radius": 6,
-        "depth": 101,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -2161,53 +2518,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 7180,
+        "y": 6380,
         "lane": 0,
         "radius": 6,
-        "depth": 102,
+        "depth": 119,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "3467eaeca4bc31834a0407f41f2ddbe31d54470e",
-      "short": "3467eae",
-      "parents": "f5cced5a229f3fa83cadd02c7b2f772b0e1f884d",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T20:58:01+01:00",
-      "timestamp": 1769803081,
-      "subject": "feat(chromium): container-optimized config with privacy hardening",
-      "refs": "",
-      "position": {
-        "x": 5280,
-        "y": 7220,
-        "lane": 39,
-        "radius": 6,
-        "depth": 103,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "e8f930d1594dc2dcecac37faeb27057fd85246e0",
-      "short": "e8f930d",
-      "parents": "cf2020f58f6373529c2dcf398393065f048df81c",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T20:58:01+01:00",
-      "timestamp": 1769803081,
-      "subject": "feat(chromium): container-optimized config with privacy hardening",
-      "refs": "",
-      "position": {
-        "x": -4080,
-        "y": 7300,
-        "lane": -39,
-        "radius": 6,
-        "depth": 104,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -2224,53 +2539,11 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 7380,
+        "y": 6420,
         "lane": 0,
         "radius": 6,
-        "depth": 105,
+        "depth": 120,
         "is_trunk": true,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "f5cced5a229f3fa83cadd02c7b2f772b0e1f884d",
-      "short": "f5cced5",
-      "parents": "60fd3d32bd12dd13fcd435d30313fdbffbc6d281",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T19:15:30+01:00",
-      "timestamp": 1769796930,
-      "subject": "fix(chromium): detect symlink locks and improve container detection",
-      "refs": "",
-      "position": {
-        "x": 5400,
-        "y": 7420,
-        "lane": 40,
-        "radius": 6,
-        "depth": 106,
-        "is_trunk": false,
-        "is_merge": false,
-        "is_fork": false
-      }
-    },
-    {
-      "sha": "cf2020f58f6373529c2dcf398393065f048df81c",
-      "short": "cf2020f",
-      "parents": "60fd3d32bd12dd13fcd435d30313fdbffbc6d281",
-      "author": "xaoscience",
-      "email": "69734795+xaoscience@users.noreply.github.com",
-      "date": "2026-01-30T19:15:30+01:00",
-      "timestamp": 1769796930,
-      "subject": "fix(chromium): detect symlink locks and improve container detection",
-      "refs": "",
-      "position": {
-        "x": -4200,
-        "y": 7500,
-        "lane": -40,
-        "radius": 6,
-        "depth": 107,
-        "is_trunk": false,
         "is_merge": false,
         "is_fork": false
       }
@@ -2287,19 +2560,19 @@
       "refs": "",
       "position": {
         "x": 600,
-        "y": 7580,
+        "y": 6460,
         "lane": 0,
-        "radius": 9,
-        "depth": 108,
+        "radius": 6,
+        "depth": 121,
         "is_trunk": true,
         "is_merge": false,
-        "is_fork": true
+        "is_fork": false
       }
     }
   ],
   "branches": [
     {
-      "name": "f0cc6bc204242e1d0f50c8796e347d5b730f3700 Merge pull request #4 from XAOSTECH:humanise/20261015-075405",
+      "name": "fbe787585aad5550bd90daaf7cbfe8a0b4dbb4f9 chore: humanise hard-wrapped comments and prose chore: humanise hard-wrapped comments and prose",
       "sha": "*",
       "current": false,
       "merged": false
@@ -2307,16 +2580,16 @@
   ],
   "tags": [
     {
-      "name": "backup/main-pre-drop-20261013T234746Z",
-      "sha": "63a7829a941a74f54e98ca6f3824d2fff7129ea2"
+      "name": "latest",
+      "sha": "3f6e060ff983204a452a8f062c4c7f9b7d05d4ac"
     },
     {
-      "name": "backup/main-pre-drop-20261014T000926Z",
-      "sha": "99ee4c85e41df40956d1de1c7a8cd0cb677ff1a0"
+      "name": "v0.1.0",
+      "sha": "87df08cd2cfb4fa416829b818373ec0a5d2424cd"
     },
     {
-      "name": "backup/main-pre-drop-20261014T022056Z",
-      "sha": "7ebc06cf68b59ef260c85ee12e1a56cb2240061e"
+      "name": "v0.1.1",
+      "sha": "9e2d4131c69c46e1ef45a66d63c1389fda66b945"
     }
   ]
 }
