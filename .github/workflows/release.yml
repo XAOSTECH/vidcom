@@ -180,7 +180,7 @@ jobs:
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Setup bot identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -412,7 +412,8 @@ jobs:
           if gh release view "$TAG_NAME" &>/dev/null; then
             if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
               # Only allow re-release if this is the latest published release
-              LATEST_TAG=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/dev/null || echo "")
+              LATEST_RELEASE_JSON=$(gh api "repos/${{ github.repository }}/releases/latest" 2>/dev/null || echo '{}')
+              LATEST_TAG=$(jq -r 'if type=="object" then (.tag_name // "") else "" end' <<<"$LATEST_RELEASE_JSON" 2>/dev/null || echo "")
               if [[ "$LATEST_TAG" == "$TAG_NAME" ]]; then
                 echo "🔄 Re-release: $TAG_NAME is latest – cleaning up existing release, version tag, and latest tag"
                 gh release delete "$TAG_NAME" --yes 2>/dev/null || true
@@ -525,14 +526,15 @@ jobs:
               echo "🔄 Re-release: no existing section found – prepending"
             fi
           else
-            # Normal release: skip if version already documented
-            if grep -q "^## \[${VERSION}\]" CHANGELOG.md 2>/dev/null || \
-               grep -q "^## ${VERSION}" CHANGELOG.md 2>/dev/null; then
-              echo "✅ CHANGELOG.md already contains v${VERSION} – skipping"
-              exit 0
-            fi
+            # A normal release may replace stale content for the same version, for example after a deleted/tag-cleaned vX.Y.Z release.
+            ENTRY_LINE=$(grep -n "^## \[${VERSION}\]\|^## ${VERSION}" CHANGELOG.md 2>/dev/null | head -1 | cut -d: -f1)
             HEADING="## [${VERSION}] - ${TODAY}"
-            MODE="prepend"
+            if [[ -n "$ENTRY_LINE" ]]; then
+              MODE="overwrite"
+              echo "♻️ Existing v${VERSION} CHANGELOG section found – refreshing it before release"
+            else
+              MODE="prepend"
+            fi
           fi
 
           # Build the new entry
@@ -579,7 +581,7 @@ jobs:
       - name: Setup bot identity (for signing)
         id: import_gpg
         if: github.event_name == 'workflow_dispatch'
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -1152,6 +1154,45 @@ jobs:
 
           # Generate release notes
           NOTES_FILE=$(mktemp)
+          render_commit_notes() {
+            local range="$1"
+            git log --reverse "$range" --pretty=tformat:'%H%x1f%h%x1f%s' |
+              awk -v server="${GITHUB_SERVER_URL:-https://github.com}" \
+                  -v repo="$GITHUB_REPOSITORY" '
+                BEGIN { FS=sprintf("%c",31) }
+                {
+                  full=$1
+                  short=$2
+                  subject=$3
+                  if (subject == "") next
+                  key=subject
+                  display=subject
+                  if (subject ~ / \(re-release([[:space:]]+[0-9]+)?\)$/) {
+                    base=subject
+                    sub(/ \(re-release([[:space:]]+[0-9]+)?\)$/, "", base)
+                    key=base
+                    display=base
+                  }
+                  if (!(key in seen)) {
+                    seen[key]=1
+                    order[++count]=key
+                  }
+                  link="[" short "](" server "/" repo "/commit/" full ")"
+                  plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
+                  display_subject[key]=display
+                }
+                END {
+                  for (i=1; i<=count; i++) {
+                    key=order[i]
+                    parts=plain_links[key]
+                    escaped=display_subject[key]
+                    gsub(/</, "\\<", escaped)
+                    gsub(/>/, "\\>", escaped)
+                    print "- " escaped " (" parts ")"
+                  }
+                }
+              '
+          }
           
           cat > "$NOTES_FILE" << EOF
           ## What's Changed
@@ -1161,11 +1202,11 @@ jobs:
           if [[ -n "$PREV_TAG" ]]; then
             echo "### Commits since ${PREV_TAG}" >> "$NOTES_FILE"
             echo "" >> "$NOTES_FILE"
-            git log "${PREV_TAG}..${TAG_NAME}" --pretty=format:"- %s (%h)" | sed 's/</\\</g; s/>/\\>/g' >> "$NOTES_FILE"
+            render_commit_notes "${PREV_TAG}..${TAG_NAME}" >> "$NOTES_FILE"
           else
             echo "### Initial Release" >> "$NOTES_FILE"
             echo "" >> "$NOTES_FILE"
-            git log "$TAG_NAME" --pretty=format:"- %s (%h)" | sed 's/</\\</g; s/>/\\>/g' >> "$NOTES_FILE"
+            render_commit_notes "$TAG_NAME" >> "$NOTES_FILE"
           fi
           
           # Detect install.sh location
@@ -1568,14 +1609,54 @@ jobs:
           PREV_TAG="${{ steps.prev.outputs.prev_tag }}"
           NOTES_FILE=$(mktemp)
 
+          render_commit_notes() {
+            local range="$1"
+            git log --reverse "$range" --pretty=tformat:'%H%x1f%h%x1f%s' |
+              awk -v server="${GITHUB_SERVER_URL:-https://github.com}" \
+                  -v repo="$GITHUB_REPOSITORY" '
+                BEGIN { FS=sprintf("%c",31) }
+                {
+                  full=$1
+                  short=$2
+                  subject=$3
+                  if (subject == "") next
+                  key=subject
+                  display=subject
+                  if (subject ~ / \(re-release([[:space:]]+[0-9]+)?\)$/) {
+                    base=subject
+                    sub(/ \(re-release([[:space:]]+[0-9]+)?\)$/, "", base)
+                    key=base
+                    display=base
+                  }
+                  if (!(key in seen)) {
+                    seen[key]=1
+                    order[++count]=key
+                  }
+                  link="[" short "](" server "/" repo "/commit/" full ")"
+                  plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
+                  display_subject[key]=display
+                }
+                END {
+                  for (i=1; i<=count; i++) {
+                    key=order[i]
+                    parts=plain_links[key]
+                    escaped=display_subject[key]
+                    gsub(/</, "\\<", escaped)
+                    gsub(/>/, "\\>", escaped)
+                    print "- " escaped " (" parts ")"
+                  }
+                }
+              '
+          }
+
           printf $'## What\'s Changed\n\n' > "$NOTES_FILE"
 
           if [[ -n "$PREV_TAG" ]]; then
             printf '### Commits since %s\n\n' "$PREV_TAG" >> "$NOTES_FILE"
-            git log "${PREV_TAG}..${TAG_NAME}" --pretty=format:'- %s (%h)' | sed 's/</\\</g; s/>/\\>/g' >> "$NOTES_FILE"
+            render_commit_notes "${PREV_TAG}..${TAG_NAME}" >> "$NOTES_FILE"
           else
             printf '### Initial Release\n\n' >> "$NOTES_FILE"
-            git log "$TAG_NAME" --pretty=format:'- %s (%h)' | sed 's/</\\</g; s/>/\\>/g' >> "$NOTES_FILE"
+            render_commit_notes "$TAG_NAME" >> "$NOTES_FILE"
           fi
 
           printf '\n\n## Installation\n\n' >> "$NOTES_FILE"

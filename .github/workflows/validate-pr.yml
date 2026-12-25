@@ -48,11 +48,7 @@ jobs:
               core.setFailed('A numeric pull_number is required for workflow_dispatch revalidation');
               return;
             }
-            let pr = context.payload.pull_request || null;
-            if (!pr) {
-              const response = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-              pr = response.data;
-            }
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const author = pr.user.login;
             const labels = pr.labels.map(l => l.name);
             const headRef = pr.head.ref || '';
@@ -62,6 +58,10 @@ jobs:
             const title = pr.title || '';
             const authorAssociation = pr.author_association || '';
             const isDraft = pr.draft === true;
+            const repositoryName = `${owner}/${repo}`.toLowerCase();
+            const isRepositoryDependency =
+              title.toLowerCase().includes(`bump ${repositoryName}/`) ||
+              headRef.toLowerCase().includes(`/github_actions/${repositoryName}/`);
             
             // Validation logic (same as automerge guard)
             const isBotAuthor = (login) => {
@@ -93,7 +93,9 @@ jobs:
             let shouldMerge = false;
             let reason = '';
             
-            if (isDraft) {
+            if (isRepositoryDependency) {
+              reason = `repository-owned dependency ignored: ${title}`;
+            } else if (isDraft) {
               reason = `draft PR ignored: ${author}`;
             } else if (isBotAuthor(author)) {
               shouldMerge = true;

@@ -299,7 +299,7 @@ jobs:
       - name: Setup bot identity
         id: identity
         if: steps.work.outputs.should_run == 'true'
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -817,6 +817,7 @@ jobs:
                 lower = tolower($0)
                 if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
                 if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+                if ($0 != "" && count > 0 && $0 == lines[count]) next
                 lines[++count] = $0
               }
               END {

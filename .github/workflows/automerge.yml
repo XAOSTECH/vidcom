@@ -206,6 +206,16 @@ jobs:
                 const pr = prRes.data;
                 const author = pr.user && pr.user.login;
                 const labels = (pr.labels || []).map(l => l.name);
+                const prTitle = pr.title || '';
+                const repositoryName = `${owner}/${repo}`.toLowerCase();
+                const prHeadRef = pr.head && pr.head.ref || '';
+                const isRepositoryDependency =
+                  prTitle.toLowerCase().includes(`bump ${repositoryName}/`) ||
+                  prHeadRef.toLowerCase().includes(`/github_actions/${repositoryName}/`);
+                if (isRepositoryDependency) {
+                  core.info(`PR #${prNum} skipped (repository-owned dependency: ${prTitle})`);
+                  continue;
+                }
                 const isDependabot = author === 'dependabot[bot]';
                 const isRepoOwner = author === owner;
                 const isCloudflare = author === 'cloudflare-workers-and-pages[bot]';
@@ -305,7 +315,7 @@ jobs:
 
       - name: Setup bot identity
         id: identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -747,6 +757,16 @@ jobs:
             )).data;
             const author = pr.user && pr.user.login;
             let mergeSha = pr.head.sha;
+            const repositoryName = `${owner}/${repo}`.toLowerCase();
+            const prHeadRef = pr.head && pr.head.ref || '';
+            const isRepositoryDependency =
+              (pr.title || '').toLowerCase().includes(`bump ${repositoryName}/`) ||
+              prHeadRef.toLowerCase().includes(`/github_actions/${repositoryName}/`);
+            if (isRepositoryDependency) {
+              core.info(`Skipping PR #${prNumber}: repository-owned dependency`);
+              core.setOutput('merged_pr_numbers', '[]');
+              return;
+            }
             if (pr.draft || pr.state !== 'open') {
               core.info(`Skipping PR #${prNumber}: draft or not open`);
               core.setOutput('merged_pr_numbers', '[]');
@@ -1015,6 +1035,15 @@ jobs:
               )).data;
               const author = pr.user && pr.user.login;
               let mergeSha = pr.head.sha;
+              const repositoryName = `${owner}/${repo}`.toLowerCase();
+              const prHeadRef = pr.head && pr.head.ref || '';
+              const isRepositoryDependency =
+                (pr.title || '').toLowerCase().includes(`bump ${repositoryName}/`) ||
+                prHeadRef.toLowerCase().includes(`/github_actions/${repositoryName}/`);
+              if (isRepositoryDependency) {
+                core.info(`Skipping PR #${prNumber}: repository-owned dependency`);
+                continue;
+              }
               if (pr.draft || pr.state !== 'open') {
                 core.info(`Skipping PR #${prNumber}: draft or not open`);
                 continue;

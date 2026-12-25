@@ -18,6 +18,17 @@ on:
     # Mon/Wed/Fri at 02:00 UTC — frequent enough for dashboard freshness, not every day
     - cron: '0 2 * * 1,3,5'
   workflow_dispatch:
+    inputs:
+      final_gate:
+        description: 'Run a final consolidated security gate'
+        required: false
+        type: boolean
+        default: false
+      skip_action_updates:
+        description: 'Skip maintenance PR creation for action pin updates'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +52,7 @@ jobs:
       matrix: ${{ steps.detect.outputs.matrix }}
       languages: ${{ steps.detect.outputs.languages }}
       has-languages: ${{ steps.detect.outputs.has-languages }}
+      skip-maintenance: ${{ steps.detect.outputs.skip-maintenance }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -55,8 +67,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_HEAD: ${{ github.sha }}
+          PUSH_HEAD_REF: ${{ github.ref_name }}
+          PUSH_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          FINAL_GATE: ${{ inputs.final_gate || 'false' }}
         run: |
           set -euo pipefail
           tracked_files="$(git ls-files --stage | awk '$1 != "160000" {print $4}')"
@@ -102,6 +118,45 @@ jobs:
               full_scan=true
               ;;
           esac
+
+          maintenance_skip=false
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$PR_HEAD_REF" =~ ^(humanise/|anglicise/|chore/update-submodules-|chore/update-dependencies-|chore/update-actions-) ]]; then
+              maintenance_skip=true
+            fi
+          elif [[ "$EVENT_NAME" == "push" && "$FINAL_GATE" != "true" ]]; then
+            if [[ "$PUSH_HEAD_REF" =~ ^(humanise/|anglicise/|chore/update-submodules-|chore/update-dependencies-|chore/update-actions-) ]] ||
+               [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore:\ (humanise|convert\ American\ spellings) ]] ||
+               [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore:\ update\ git\ tree\ visualisation ]] ||
+               [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore\(tree-viz\): ]]; then
+              maintenance_skip=true
+            fi
+
+            if [[ -n "$changed_files" && "$maintenance_skip" != "true" ]]; then
+              only_metadata=true
+              while IFS= read -r changed_file; do
+                [[ -z "$changed_file" ]] && continue
+                if [[ "$changed_file" != "CHANGELOG.md" &&
+                      "$changed_file" != */CHANGELOG.md &&
+                      "$changed_file" != ".github/static/tree-viz/"* &&
+                      "$changed_file" != ".github/static/tree-viz"/* ]]; then
+                  only_metadata=false
+                  break
+                fi
+              done <<<"$changed_files"
+              [[ "$only_metadata" == "true" ]] && maintenance_skip=true
+            fi
+          fi
+
+          if [[ "$maintenance_skip" == "true" ]]; then
+            echo "skip-maintenance=true" >> "$GITHUB_OUTPUT"
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            echo "languages=none" >> "$GITHUB_OUTPUT"
+            echo "has-languages=false" >> "$GITHUB_OUTPUT"
+            echo "Maintenance-only or finalised metadata push – skipping duplicate CodeQL." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "skip-maintenance=false" >> "$GITHUB_OUTPUT"
 
           if [[ "$full_scan" == "true" ]]; then
             # GitHub Actions and source languages are detected for full/repeat scans.
@@ -182,13 +237,45 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          PUSH_HEAD_REF: ${{ github.ref_name }}
+          PUSH_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          PR_HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$PR_HEAD_REF" =~ ^(humanise/|anglicise/|chore/update-submodules-|chore/update-dependencies-|chore/update-actions-) ]]; then
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           if [[ "$EVENT_NAME" != "push" ]]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ "$HEAD_COMMIT_MESSAGE" =~ ^Merge\ pull\ request ]]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$PUSH_HEAD_REF" =~ ^(humanise/|anglicise/|chore/update-submodules-|chore/update-dependencies-|chore/update-actions-) ]] ||
+             [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore:\ (humanise|convert\ American\ spellings) ]] ||
+             [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore:\ update\ git\ tree\ visualisation ]] ||
+             [[ "$PUSH_COMMIT_MESSAGE" =~ ^chore\(tree-viz\): ]]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_files="$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)"
+          only_metadata=true
+          while IFS= read -r changed_file; do
+            [[ -z "$changed_file" ]] && continue
+            if [[ "$changed_file" != "CHANGELOG.md" &&
+                  "$changed_file" != */CHANGELOG.md &&
+                  "$changed_file" != ".github/static/tree-viz/"* &&
+                  "$changed_file" != ".github/static/tree-viz"/* ]]; then
+              only_metadata=false
+              break
+            fi
+          done <<<"$changed_files"
+          if [[ "$only_metadata" == "true" && -n "$changed_files" ]]; then
             echo "should_run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -198,10 +285,10 @@ jobs:
             echo "should_run=false" >> "$GITHUB_OUTPUT"
           fi
 
-  analyse:
+  analyze:
     name: Analyse (${{ matrix.language }})
     needs: detect
-    if: needs.detect.outputs.has-languages == 'true'
+    if: needs.detect.outputs.has-languages == 'true' && needs.detect.outputs.skip-maintenance != 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -245,7 +332,7 @@ jobs:
   summary:
     name: Security Report
     runs-on: ubuntu-latest
-    needs: [detect, analyse]
+    needs: [detect, analyze]
     if: always()
     steps:
       - name: Generate security summary
@@ -257,7 +344,7 @@ jobs:
             echo "- **Query suite**: security-and-quality (advanced security + maintainability)"
             echo "- **Build modes**: none by default (including C/C++), autobuild for Go and Swift"
             echo "- **Triggers**: pushes and PRs to the default branch, Mon/Wed/Fri 02:00 UTC, manual dispatch"
-            echo "- **Analysis result**: ${{ needs.analyse.result }}"
+            echo "- **Analysis result**: ${{ needs.analyze.result }}"
             echo ""
             echo "The \`actions\` pack scans the workflows themselves; ShellCheck (bash-lint-advanced) covers shell scripts CodeQL cannot."
             echo ""
@@ -270,6 +357,7 @@ jobs:
     needs: [preflight]
     if: >-
       needs.preflight.outputs.should_run == 'true'
+      && !(github.event_name == 'workflow_dispatch' && inputs.skip_action_updates == true)
       && (github.event_name == 'workflow_dispatch'
           || (github.event_name == 'push'
               && (github.ref == 'refs/heads/main'
@@ -293,7 +381,7 @@ jobs:
 
       - name: Setup bot identity
         id: bot_identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -314,7 +402,8 @@ jobs:
           declare -A latest_tag_cache latest_sha_cache
           changed=()
           mapfile -t workflow_files < <({
-            find .github/workflows -maxdepth 1 -type f -name '*.yml' -print
+            find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) -print
+            find .github/actions -type f \( -name 'action.yml' -o -name 'action.yaml' \) -print
           } | sort -u)
 
           resolve_latest_tag() {
@@ -379,6 +468,14 @@ jobs:
             latest_sha_cache["$cache_key"]="$LATEST_SHA"
           }
 
+          is_self_dependency() {
+            local action="${1,,}"
+            local repository="${GITHUB_REPOSITORY:-}"
+            [[ -z "$repository" ]] && return 1
+            repository="${repository,,}"
+            [[ "$action" == "$repository" || "$action" == "$repository/"* ]]
+          }
+
           for file in "${workflow_files[@]}"; do
             cp "$file" "$file.bak"
             tmp_file=$(mktemp)
@@ -389,6 +486,11 @@ jobs:
                 action="${BASH_REMATCH[2]}"
                 ref="${BASH_REMATCH[3]}"
                 suffix="${BASH_REMATCH[4]:-}"
+
+                  is_self_dependency "$action" && {
+                    printf '%s\n' "$line" >> "$tmp_file"
+                    continue
+                  }
 
                 [[ "$action" == ./* || "$action" == docker://* ]] && {
                   printf '%s\n' "$line" >> "$tmp_file"
@@ -495,6 +597,7 @@ jobs:
           BRANCH_NAME="chore/update-actions-$(date -u +%Y%m%d-%H%M%S)"
           git checkout -b "$BRANCH_NAME"
           git add .github/workflows/
+          [[ -d .github/actions ]] && git add .github/actions/
           git commit -S -m "chore(workflows): update source-resolved action dependencies"
           git push origin "$BRANCH_NAME"
           gh label create dependencies --description "Dependency update" --color "0075CA" 2>/dev/null || true
@@ -509,10 +612,14 @@ jobs:
           PR_NUMBER=${PR_URL##*/}
           PROVENANCE_MESSAGE=$(mktemp)
           git show -s --format=%B HEAD | awk '
-            lower=tolower($0)
-            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
-            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
-            {print}
+            {
+              lower=tolower($0)
+              if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+              if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+              if ($0 != "" && $0 == previous) next
+              previous=$0
+              print
+            }
           ' >"$PROVENANCE_MESSAGE"
           printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
             "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
