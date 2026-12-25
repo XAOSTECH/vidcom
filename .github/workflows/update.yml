@@ -148,7 +148,7 @@ on:
         type: boolean
         default: true
       run_codeql:
-        description: 'Run a fresh CodeQL scan before release and update actions'
+        description: 'Run one final consolidated CodeQL scan after maintenance PRs settle'
         required: false
         type: boolean
         default: true
@@ -215,15 +215,139 @@ jobs:
           done <<<"$declared_paths"
 
       - name: Setup bot identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
           user-token: ${{ secrets['XB_UT'] }}
           bot-name: ${{ vars.BOT_NAME || 'xaos-bot' }}
 
+      - name: Trigger humanise workflow
+        id: pre_security_humanise
+        if: ${{ github.event.inputs.run_humanise != 'false' && github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: |
+          echo "## ✍️ Humanise" >> "$GITHUB_STEP_SUMMARY"
+          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run humanise.yml --ref "${{ github.ref_name }}" -f skip_codeql=true
+          run_id=""
+          for _i in $(seq 1 24); do
+            sleep 15
+            run_id=$(gh run list --workflow humanise.yml --limit 10 \
+              --json databaseId,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$before\") | .databaseId][0]" 2>/dev/null || true)
+            [[ -n "$run_id" && "$run_id" != "null" ]] && break
+          done
+          if [[ -n "$run_id" && "$run_id" != "null" ]]; then
+            run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/$run_id"
+            if gh run watch "$run_id" --exit-status 2>/dev/null; then
+              echo "✅ [Humanise run $run_id]($run_url) completed; its PR CodeQL verification is skipped." >> "$GITHUB_STEP_SUMMARY"
+              echo "maintenance_ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "❌ [Humanise run $run_id]($run_url) failed – release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+              echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "⚠️ Could not locate dispatched Humanise run – release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+            echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger anglicise workflow
+        id: pre_security_anglicise
+        if: ${{ github.event.inputs.run_anglicise != 'false' && github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: |
+          echo "## 🇬🇧 Anglicise" >> "$GITHUB_STEP_SUMMARY"
+          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run anglicise.yml --ref "${{ github.ref_name }}" -f skip_codeql=true
+          run_id=""
+          for _i in $(seq 1 24); do
+            sleep 15
+            run_id=$(gh run list --workflow anglicise.yml --limit 10 \
+              --json databaseId,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$before\") | .databaseId][0]" 2>/dev/null || true)
+            [[ -n "$run_id" && "$run_id" != "null" ]] && break
+          done
+          if [[ -n "$run_id" && "$run_id" != "null" ]]; then
+            run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/$run_id"
+            if gh run watch "$run_id" --exit-status 2>/dev/null; then
+              echo "✅ [Anglicise run $run_id]($run_url) completed; its PR CodeQL verification is skipped." >> "$GITHUB_STEP_SUMMARY"
+              echo "maintenance_ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "❌ [Anglicise run $run_id]($run_url) failed – release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+              echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "⚠️ Could not locate dispatched Anglicise run – release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+            echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for pre-security maintenance PRs
+        id: pre_security_maintenance
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          HUMANISE_READY: ${{ steps.pre_security_humanise.outputs.maintenance_ready || 'true' }}
+          ANGLICISE_READY: ${{ steps.pre_security_anglicise.outputs.maintenance_ready || 'true' }}
+        run: |
+          set -euo pipefail
+          if [[ "$HUMANISE_READY" == "false" || "$ANGLICISE_READY" == "false" ]]; then
+            echo "Pre-security formatting maintenance failed – release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+            echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          maintenance_ready=true
+          seen_number=""
+          for _i in $(seq 1 40); do
+            open_pr=$(gh pr list --repo "${{ github.repository }}" --state open --limit 100 \
+              --json number,title,headRefName,mergeable,mergeStateStatus \
+              --jq '.[] | select(.title=="chore: Humanise hard-wrapped comments and prose" or .title=="chore: Convert American spellings to British English" or (.headRefName|startswith("humanise/")) or (.headRefName|startswith("anglicise/"))) | @json' 2>/dev/null || true)
+            if [[ -n "$open_pr" ]]; then
+              seen_number=$(printf '%s' "$open_pr" | jq -r '.number // ""')
+              merge_state=$(printf '%s' "$open_pr" | jq -r '.mergeStateStatus // ""')
+              mergeable=$(printf '%s' "$open_pr" | jq -r '.mergeable // ""')
+              if [[ "$merge_state" == "DIRTY" || "$mergeable" == "CONFLICTING" ]]; then
+                maintenance_ready=false
+                pr_url="${{ github.server_url }}/${{ github.repository }}/pull/$seen_number"
+                echo "Pre-security maintenance [PR #$seen_number]($pr_url) has conflicts – blocked." >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            else
+              if [[ -n "$seen_number" ]]; then
+                pr_state=$(gh pr view "$seen_number" --repo "${{ github.repository }}" --json state,mergedAt \
+                  --jq '(.state // "") + ":" + (.mergedAt // "")' 2>/dev/null || true)
+                if [[ "$pr_state" == MERGED:* ]]; then
+                  seen_number=""
+                  maintenance_ready=true
+                else
+                  maintenance_ready=false
+                  echo "Pre-security maintenance PR closed without merging – blocked." >> "$GITHUB_STEP_SUMMARY"
+                  break
+                fi
+              elif [[ "$_i" -ge 6 ]]; then
+                maintenance_ready=true
+                echo "No pre-security formatting PR remains open." >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            fi
+            sleep 15
+          done
+          echo "maintenance_ready=$maintenance_ready" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout post-pre-security state
+        if: ${{ steps.pre_security_maintenance.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true' }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: false
+          token: ${{ steps.app_token.outputs.token }}
+
       - name: Security gate
         id: security_gate
+        if: ${{ steps.pre_security_maintenance.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true' }}
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
@@ -273,15 +397,7 @@ jobs:
             return 1
           }
 
-          if [[ "$RUN_CODEQL" == "true" ]]; then
-            before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            gh workflow run codeql.yml --ref "${{ github.ref_name }}"
-            if ! wait_for_run "codeql.yml" "$before" "CodeQL"; then
-              security_ready=false
-            fi
-          else
-            echo "CodeQL dispatch disabled by input." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "CodeQL will run once, as a final consolidated gate after maintenance PRs and mutation-sensitive updates settle." >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$security_ready" == "true" && "$RUN_AUTO_REMEDIATE" == "true" ]]; then
             before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -364,146 +480,6 @@ jobs:
           submodules: false
           token: ${{ steps.app_token.outputs.token }}
 
-      - name: Trigger humanise workflow
-        id: trigger_humanise
-        if: ${{ github.event.inputs.run_humanise != 'false' && steps.security_gate.outputs.security_ready == 'true' && github.event.inputs.dry_run != 'true' }}
-        env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-        run: |
-          echo "## ✍️ Humanise" >> "$GITHUB_STEP_SUMMARY"
-          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh workflow run humanise.yml --ref "${{ github.ref_name }}"
-          run_id=""
-          for _i in $(seq 1 24); do
-            sleep 15
-            run_id=$(gh run list --workflow humanise.yml --limit 10 \
-              --json databaseId,createdAt \
-              --jq "[.[] | select(.createdAt >= \"$before\") | .databaseId][0]" 2>/dev/null || true)
-            [[ -n "$run_id" && "$run_id" != "null" ]] && break
-          done
-          if [[ -n "$run_id" && "$run_id" != "null" ]]; then
-            if gh run watch "$run_id" --exit-status 2>/dev/null; then
-              echo "✅ Humanise completed (run $run_id)." >> "$GITHUB_STEP_SUMMARY"
-              echo "security_ready=true" >> "$GITHUB_OUTPUT"
-            else
-              security_ready=false
-              echo "❌ Humanise failed (run $run_id) - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-              echo "security_ready=false" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            security_ready=false
-            echo "⚠️ Could not locate dispatched Humanise run - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-            echo "security_ready=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Trigger anglicise workflow
-        id: trigger_anglicise
-        if: ${{ github.event.inputs.run_anglicise != 'false' && steps.security_gate.outputs.security_ready == 'true' && github.event.inputs.dry_run != 'true' }}
-        env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-        run: |
-          echo "## 🇬🇧 Anglicise" >> "$GITHUB_STEP_SUMMARY"
-          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh workflow run anglicise.yml --ref "${{ github.ref_name }}"
-          run_id=""
-          for _i in $(seq 1 24); do
-            sleep 15
-            run_id=$(gh run list --workflow anglicise.yml --limit 10 \
-              --json databaseId,createdAt \
-              --jq "[.[] | select(.createdAt >= \"$before\") | .databaseId][0]" 2>/dev/null || true)
-            [[ -n "$run_id" && "$run_id" != "null" ]] && break
-          done
-          if [[ -n "$run_id" && "$run_id" != "null" ]]; then
-            if gh run watch "$run_id" --exit-status 2>/dev/null; then
-              echo "✅ Anglicise completed (run $run_id)." >> "$GITHUB_STEP_SUMMARY"
-              echo "security_ready=true" >> "$GITHUB_OUTPUT"
-            else
-              security_ready=false
-              echo "❌ Anglicise failed (run $run_id) - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-              echo "security_ready=false" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            security_ready=false
-            echo "⚠️ Could not locate dispatched Anglicise run - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-            echo "security_ready=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Wait for automated maintenance PRs
-        id: maintenance_gate
-        if: ${{ steps.security_gate.outputs.security_ready == 'true' && github.event.inputs.dry_run != 'true' }}
-        env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          HUMANISE_READY: ${{ steps.trigger_humanise.outputs.security_ready || 'true' }}
-          ANGLICISE_READY: ${{ steps.trigger_anglicise.outputs.security_ready || 'true' }}
-        run: |
-          set -euo pipefail
-          maintenance_ready=true
-          seen_number=""
-
-          echo "## ⏳ Maintenance PR Gate" >> "$GITHUB_STEP_SUMMARY"
-
-          if [[ "$HUMANISE_READY" == "false" || "$ANGLICISE_READY" == "false" ]]; then
-            maintenance_ready=false
-            echo "Humanise or Anglicise failed - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-            echo "maintenance_ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          for _i in $(seq 1 40); do
-            open_pr=$(gh pr list --repo "${{ github.repository }}" --state open --limit 100 \
-              --json number,title,headRefName,mergeable,mergeStateStatus \
-              --jq '.[] | select(.title=="chore: Humanise hard-wrapped comments and prose" or .title=="chore: Convert American spellings to British English" or (.headRefName|startswith("humanise/")) or (.headRefName|startswith("anglicise/"))) | @json' 2>/dev/null || true)
-
-            if [[ -n "$open_pr" ]]; then
-              seen_number=$(printf '%s' "$open_pr" | jq -r '.number // ""')
-              merge_state=$(printf '%s' "$open_pr" | jq -r '.mergeStateStatus // ""')
-              mergeable=$(printf '%s' "$open_pr" | jq -r '.mergeable // ""')
-              if [[ "$merge_state" == "DIRTY" || "$mergeable" == "CONFLICTING" ]]; then
-                maintenance_ready=false
-                pr_url="${{ github.server_url }}/${{ github.repository }}/pull/$seen_number"
-                echo "Maintenance [PR #$seen_number]($pr_url) has conflicts - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-                break
-              fi
-            else
-              if [[ -n "$seen_number" ]]; then
-                pr_state=$(gh pr view "$seen_number" --repo "${{ github.repository }}" --json state,mergedAt \
-                  --jq '(.state // "") + ":" + (.mergedAt // "")' 2>/dev/null || true)
-                if [[ "$pr_state" == MERGED:* ]]; then
-                  pr_url="${{ github.server_url }}/${{ github.repository }}/pull/$seen_number"
-                  echo "✅ Maintenance [PR #$seen_number]($pr_url) merged." >> "$GITHUB_STEP_SUMMARY"
-                  seen_number=""
-                  maintenance_ready=true
-                else
-                  maintenance_ready=false
-                  pr_url="${{ github.server_url }}/${{ github.repository }}/pull/$seen_number"
-                  echo "Maintenance [PR #$seen_number]($pr_url) closed without merging - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-                  break
-                fi
-              elif [[ "$_i" -ge 6 ]]; then
-                maintenance_ready=true
-                echo "No Humanise or Anglicise PR remains open." >> "$GITHUB_STEP_SUMMARY"
-                break
-              fi
-            fi
-            sleep 15
-          done
-
-          if [[ -n "$seen_number" ]]; then
-            pr_url="${{ github.server_url }}/${{ github.repository }}/pull/$seen_number"
-            maintenance_ready=false
-            echo "Timed out waiting for Maintenance [PR #$seen_number]($pr_url) - release and update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          echo "maintenance_ready=$maintenance_ready" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout post-formatting state
-        if: steps.maintenance_gate.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          submodules: false
-          token: ${{ steps.app_token.outputs.token }}
-
       - name: Check for release trigger
         id: check_release
         if: ${{ github.event.inputs.check_release != 'false' }}
@@ -515,11 +491,14 @@ jobs:
           echo "## 📦 Release Check" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          # Get latest release tag
-          LATEST_TAG=$(gh api repos/${{ github.repository }}/releases/latest --jq '.tag_name' 2>/dev/null || \
-                       git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1 || echo "")
-          
+          # Get latest release tag only when the API response is a real release object.
+          RELEASE_JSON=$(gh api "repos/${{ github.repository }}/releases/latest" 2>/dev/null || echo '{}')
+          LATEST_TAG=$(jq -r 'if type=="object" then (.tag_name // "") else "" end' <<<"$RELEASE_JSON" 2>/dev/null || echo "")
           if [[ -z "$LATEST_TAG" ]]; then
+            LATEST_TAG=$(git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -n 1 || true)
+          fi
+
+          if [[ -z "$LATEST_TAG" ]] || [[ -z "$(git tag -l "$LATEST_TAG")" ]]; then
             echo "ℹ️ No previous release found - skipping release check"
             echo "ℹ️ **No previous release found**" >> $GITHUB_STEP_SUMMARY
             echo "trigger_release=false" >> $GITHUB_OUTPUT
@@ -768,10 +747,14 @@ jobs:
           PR_NUMBER=${PR_URL##*/}
           PROVENANCE_MESSAGE=$(mktemp)
           git show -s --format=%B HEAD | awk '
-            lower=tolower($0)
-            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
-            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
-            {print}
+            {
+              lower=tolower($0)
+              if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+              if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+              if ($0 != "" && $0 == previous) next
+              previous=$0
+              print
+            }
           ' >"$PROVENANCE_MESSAGE"
           printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
             "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
@@ -926,10 +909,14 @@ jobs:
           PR_NUMBER=${PR_URL##*/}
           PROVENANCE_MESSAGE=$(mktemp)
           git show -s --format=%B HEAD | awk '
-            lower=tolower($0)
-            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
-            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
-            {print}
+            {
+              lower=tolower($0)
+              if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+              if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+              if ($0 != "" && $0 == previous) next
+              previous=$0
+              print
+            }
           ' >"$PROVENANCE_MESSAGE"
           printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
             "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
@@ -953,7 +940,7 @@ jobs:
           for _i in $(seq 1 40); do
             open_prs=$(gh pr list --repo "${{ github.repository }}" --state open --limit 100 \
               --json number,title,headRefName,mergeable,mergeStateStatus \
-              --jq '.[] | select(.title=="Auto-Remediation: Security and Lint Fixes" or .title=="chore: Humanise hard-wrapped comments and prose" or .title=="chore: Convert American spellings to British English" or (.headRefName|startswith("chore/update-submodules-")) or (.headRefName|startswith("chore/update-dependencies-"))) | @json' 2>/dev/null || true)
+              --jq '.[] | select(.title=="Auto-Remediation: Security and Lint Fixes" or .title=="chore: Humanise hard-wrapped comments and prose" or .title=="chore: Convert American spellings to British English" or .title=="chore: Update source-resolved action dependencies" or (.headRefName|startswith("chore/update-submodules-")) or (.headRefName|startswith("chore/update-dependencies-")) or (.headRefName|startswith("chore/update-actions-"))) | @json' 2>/dev/null || true)
 
             if [[ -n "$open_prs" ]]; then
               while IFS= read -r pr; do
@@ -1004,17 +991,56 @@ jobs:
           submodules: false
           token: ${{ steps.app_token.outputs.token }}
 
+      - name: Run final consolidated CodeQL
+        id: final_codeql
+        if: ${{ github.event.inputs.run_codeql != 'false' && steps.all_maintenance_gate.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: |
+          echo "## 🔒 Final Consolidated CodeQL" >> "$GITHUB_STEP_SUMMARY"
+          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run codeql.yml --ref "${{ github.ref_name }}" \
+            -f final_gate=true \
+            -f skip_action_updates=true
+
+          run_id=""
+          for _i in $(seq 1 24); do
+            sleep 15
+            run_id=$(gh run list --workflow codeql.yml --limit 10 \
+              --json databaseId,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$before\") | .databaseId][0]" 2>/dev/null || true)
+            [[ -n "$run_id" && "$run_id" != "null" ]] && break
+          done
+
+          if [[ -z "$run_id" || "$run_id" == "null" ]]; then
+            echo "Could not locate the final consolidated CodeQL run – release/update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+            echo "codeql_ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/$run_id"
+          if gh run watch "$run_id" --exit-status 2>/dev/null; then
+            echo "✅ [Final consolidated CodeQL run $run_id]($run_url) passed." >> "$GITHUB_STEP_SUMMARY"
+            echo "codeql_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "❌ [Final consolidated CodeQL run $run_id]($run_url) failed – release/update actions are blocked." >> "$GITHUB_STEP_SUMMARY"
+            echo "codeql_ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check post-maintenance release trigger
         id: post_maintenance_release
-        if: ${{ github.event.inputs.check_release != 'false' && steps.all_maintenance_gate.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true' }}
+        if: ${{ github.event.inputs.check_release != 'false' && steps.all_maintenance_gate.outputs.maintenance_ready == 'true' && (github.event.inputs.run_codeql == 'false' || steps.final_codeql.outputs.codeql_ready == 'true') && github.event.inputs.dry_run != 'true' }}
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           RELEASE_THRESHOLD: ${{ github.event.inputs.release_threshold || '5' }}
         run: |
           set -euo pipefail
-          latest_tag=$(gh api repos/${{ github.repository }}/releases/latest --jq '.tag_name' 2>/dev/null || \
-                       git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -1 || echo "")
+          RELEASE_JSON=$(gh api "repos/${{ github.repository }}/releases/latest" 2>/dev/null || echo '{}')
+          latest_tag=$(jq -r 'if type=="object" then (.tag_name // "") else "" end' <<<"$RELEASE_JSON" 2>/dev/null || echo "")
           if [[ -z "$latest_tag" ]]; then
+            latest_tag=$(git tag --list 'v*' --sort=-version:refname | grep -vE 'latest|alpha|beta|rc' | head -n 1 || true)
+          fi
+          if [[ -z "$latest_tag" ]] || [[ -z "$(git tag -l "$latest_tag")" ]]; then
             echo "trigger_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -1035,7 +1061,7 @@ jobs:
           fi
 
       - name: Deferred release workflow
-        if: steps.post_maintenance_release.outputs.trigger_release == 'true' && steps.all_maintenance_gate.outputs.maintenance_ready == 'true' && github.event.inputs.dry_run != 'true'
+        if: steps.post_maintenance_release.outputs.trigger_release == 'true' && steps.all_maintenance_gate.outputs.maintenance_ready == 'true' && (github.event.inputs.run_codeql == 'false' || steps.final_codeql.outputs.codeql_ready == 'true') && github.event.inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           NEW_RELEASE_THRESHOLD: ${{ github.event.inputs.new_release_threshold || '30' }}

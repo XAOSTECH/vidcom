@@ -8,6 +8,7 @@ on:
 permissions:
   pull-requests: write
   contents: read
+  actions: write
 
 jobs:
   autolabel:
@@ -19,10 +20,21 @@ jobs:
         id: decide
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_REPOSITORY: ${{ github.repository }}
         run: |
           if [[ "$PR_AUTHOR" != "dependabot[bot]" ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "reason=not authored by Dependabot" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          repository="${PR_REPOSITORY,,}"
+          if [[ "${PR_TITLE,,}" == *"bump ${repository}/"* ||
+                "${PR_HEAD_REF,,}" == *"/github_actions/${repository}/"* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=repository-owned Dependabot dependency" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -47,3 +59,37 @@ jobs:
         run: |
           gh pr review "$PR_NUMBER" --repo "${{ github.repository }}" --approve \
             --body "Automated approval: Dependabot dependency update."
+
+      - name: Revalidate labelled PR
+        if: steps.decide.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_REF: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          label_added=false
+          for attempt in {1..10}; do
+            if gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json labels --jq '.labels[].name' |
+              grep -Fxq automerge; then
+              label_added=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ "$label_added" != "true" ]]; then
+            echo "::error::Dependabot PR #$PR_NUMBER did not receive the automerge label"
+            exit 1
+          fi
+
+          if ! gh workflow run validate-pr.yml \
+            --repo "${{ github.repository }}" \
+            --ref "$PR_BASE_REF" \
+            -f "pull_number=$PR_NUMBER"; then
+            echo "::error::Could not dispatch Validate PR revalidation for Dependabot PR #$PR_NUMBER"
+            exit 1
+          fi
+
+          echo "✅ Dispatched fresh validation for labelled PR #$PR_NUMBER"

@@ -18,6 +18,29 @@ on:
         description: 'Comma-separated paths to exclude (e.g., ".github, node_modules")'
         required: false
         type: string
+      scope:
+        description: 'Replacement scope: working-tree (open a PR) or history (rewrite every commit)'
+        required: false
+        default: 'working-tree'
+        type: choice
+        options:
+          - working-tree
+          - history
+      history_range:
+        description: 'History range to rewrite when scope=history (e.g. HEAD=all, HEAD=20)'
+        required: false
+        default: 'HEAD=all'
+        type: string
+      sign_history:
+        description: 'Re-sign rewritten commits when scope=history'
+        required: false
+        default: false
+        type: boolean
+      dev_control_ref:
+        description: 'dev-control branch or tag used for the history replacement script'
+        required: false
+        default: 'main'
+        type: string
 
 permissions:
   contents: write
@@ -42,7 +65,7 @@ jobs:
           private-key: ${{ secrets['XB_PK'] }}
 
       - name: Setup bot identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -68,6 +91,7 @@ jobs:
 
       - name: Perform text replacement
         id: replace
+        if: inputs.scope != 'history'
         run: |
           SEARCH_TEXT="${{ inputs.search_text }}"
           REPLACE_TEXT="${{ inputs.replace_text }}"
@@ -137,10 +161,67 @@ jobs:
             echo "needs_pr=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: Rewrite text across history
+        if: inputs.scope == 'history'
+        env:
+          SEARCH_TEXT: ${{ inputs.search_text }}
+          REPLACE_TEXT: ${{ inputs.replace_text }}
+          HISTORY_RANGE: ${{ inputs.history_range }}
+          SIGN_HISTORY: ${{ inputs.sign_history }}
+          DEV_CONTROL_REF: ${{ inputs.dev_control_ref }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          SERVER_URL: ${{ github.server_url }}
+          TARGET_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          RANGE="${HISTORY_RANGE:-HEAD=all}"
+
+          # Use the in-repo script only when the replace module is also present.
+          # Otherwise fetch the complete dev-control script tree – a standalone replace.sh download is insufficient because fix-history sources many shared git modules.
+          if [[ -x scripts/fix-history.sh && -f scripts/lib/git/replace.sh ]]; then
+            FIX="scripts/fix-history.sh"
+          else
+            DEV_CONTROL_REF="${DEV_CONTROL_REF:-main}"
+            DC="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dev-control-${GITHUB_RUN_ID:-$$}"
+            git clone --depth 1 --branch "$DEV_CONTROL_REF" \
+              "${SERVER_URL}/XAOSTECH/dev-control.git" "$DC"
+            FIX="${DC}/scripts/fix-history.sh"
+            if [[ ! -x "$FIX" ]]; then
+              echo "::error::dev-control ref ${DEV_CONTROL_REF} does not contain scripts/fix-history.sh"
+              exit 1
+            fi
+            if [[ ! -f "$DC/scripts/lib/git/replace.sh" ]]; then
+              echo "::error::dev-control ref ${DEV_CONTROL_REF} does not contain scripts/lib/git/replace.sh"
+              exit 1
+            fi
+          fi
+
+          SIGN_ARGS=()
+          [[ "${SIGN_HISTORY}" == "true" ]] && SIGN_ARGS+=(--sign)
+
+          {
+            echo "## 🔁 History Text Replacement"
+            echo ""
+            echo "🔍 **Search:** \`${SEARCH_TEXT}\`"
+            echo "🔄 **Replace:** \`${REPLACE_TEXT}\`"
+            echo "📜 **Range:** \`${RANGE}\`"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # REPLACE_NO_PUSH lets the script rewrite without its interactive push;
+          # the controlled force-push happens here.
+          REPLACE_NO_PUSH=true bash "$FIX" \
+            --replace "$SEARCH_TEXT" "$REPLACE_TEXT" \
+            --range "$RANGE" "${SIGN_ARGS[@]}" -y --no-cleanup
+
+          git push --force-with-lease origin "HEAD:${TARGET_REF}"
+          echo "✅ History rewritten and force-pushed to \`${TARGET_REF}\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Setup bot identity (if replacement needed)
         id: import_gpg
         if: steps.replace.outputs.needs_pr == 'true'
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -180,10 +261,14 @@ jobs:
           PR_NUMBER=${PR_URL##*/}
           PROVENANCE_MESSAGE=$(mktemp)
           git show -s --format=%B HEAD | awk '
-            lower=tolower($0)
-            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
-            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
-            {print}
+            {
+              lower=tolower($0)
+              if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+              if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+              if ($0 != "" && $0 == previous) next
+              previous=$0
+              print
+            }
           ' >"$PROVENANCE_MESSAGE"
           printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
             "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"

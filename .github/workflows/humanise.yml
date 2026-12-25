@@ -43,6 +43,11 @@ on:
         required: false
         type: boolean
         default: false
+      skip_codeql:
+        description: 'Skip PR/push CodeQL verification for this maintenance workflow'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -284,7 +289,7 @@ jobs:
 
       - name: Setup bot identity
         if: steps.humanise.outputs.needs_fix == 'true'
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -316,10 +321,14 @@ jobs:
           PR_NUMBER=${PR_URL##*/}
           PROVENANCE_MESSAGE=$(mktemp)
           git show -s --format=%B HEAD | awk '
-            lower=tolower($0)
-            lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/ {next}
-            lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/ {next}
-            {print}
+            {
+              lower=tolower($0)
+              if (lower ~ /^[[:space:]]*(pr|tracking issue|codeql alert|copilot commit|workflow run|codeql alert set):/) next
+              if (lower ~ /^[[:space:]]*-[[:space:]]*(alert|tracking issue|copilot commit|workflow run):/) next
+              if ($0 != "" && $0 == previous) next
+              previous=$0
+              print
+            }
           ' >"$PROVENANCE_MESSAGE"
           printf '\nPR: #%s\nWorkflow run: %s/%s/actions/runs/%s\n' \
             "$PR_NUMBER" "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" >>"$PROVENANCE_MESSAGE"
