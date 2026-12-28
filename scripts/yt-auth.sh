@@ -113,11 +113,11 @@ class Handler(BaseHTTPRequestHandler):
         if "code" in params:
             self.server.code = params["code"][0]
             self.server.error = ""
-            body = b"<html><body><h2>VIDCOM authorization complete</h2><p>You can close this tab.</p></body></html>"
+            body = b"<html><body><h2>VIDCOM authorisation complete</h2><p>You can close this tab.</p></body></html>"
         else:
             self.server.code = ""
             self.server.error = params.get("error", ["unknown"])[0]
-            body = b"<html><body><h2>VIDCOM authorization failed</h2></body></html>"
+            body = b"<html><body><h2>VIDCOM authorisation failed</h2></body></html>"
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
